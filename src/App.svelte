@@ -80,7 +80,7 @@
       <h2>1. Data</h2>
       <SeriesSource
         title="Consumption"
-        description="Hourly kWh for one year. Eloverblik exports work directly (semicolon, decimal comma, 15-min or hourly)."
+        description="Hourly kWh for the house. Eloverblik exports work directly: multi-year files use the latest 12 months. Without an upload, a measured Danish house profile is used."
         aggregation="sum"
         bind:upload={app.uploads.consumption}
         current={app.baseConsumption}
@@ -91,6 +91,10 @@
         {/if}
         {#if app.uploads.consumption}
           <label class="check"><input type="checkbox" bind:checked={s.scaleUploadedConsumption} /> Scale uploaded profile to an annual total</label>
+          <label class="check"><input type="checkbox" bind:checked={s.uploadIncludesEv} /> Data includes car charging: take it out and model the cars below</label>
+          {#if s.uploadIncludesEv && app.uploadEvSplit}
+            <p class="note">Found {fmtKWh(app.uploadEvSplit.evKWh)} of likely car charging (hours above 2.5 kWh) in the uploaded year. The house load without it is {fmtKWh(app.baseConsumption.reduce((a, b) => a + b, 0))}.</p>
+          {/if}
         {/if}
       </SeriesSource>
       <SeriesSource
@@ -193,7 +197,7 @@
 
     <details class="card">
       <summary><h2>4. Tariffs & taxes</h2></summary>
-      <p class="note">DKK/kWh excl. VAT. Defaults are indicative 2026 values; check your grid company's tariff sheet. Low 00–06, peak 17–21, high otherwise. Winter is Oct–Mar.</p>
+      <p class="note">DKK/kWh excl. VAT. Defaults are Dinel's 2026 tariffs (grid area 233); check your grid company's tariff sheet. Low 00–06, peak 17–21, high otherwise. Winter is Oct–Mar.</p>
       <div class="grid three">
         <span></span><span class="col">Low</span><span class="col">High</span><span class="col">Peak</span>
         <span class="row">Winter</span>
@@ -306,7 +310,7 @@
     </div>
 
     <p class="note">
-      Proof of concept. Without uploads the app uses PVGIS solar data for Odder and Energi Data Service spot prices when they were bundled at build time, otherwise synthetic (generated, not measured) profiles. Consumption defaults to a synthetic household profile until you upload your Eloverblik export.
+      Proof of concept. Without uploads the app uses PVGIS solar data for Odder and Energi Data Service spot prices when they were bundled at build time, otherwise synthetic (generated, not measured) profiles. Consumption defaults to a month-by-hour profile from a real Danish house until you upload your own Eloverblik export.
       The model simulates every hour of one year, repeats it over the lifetime with panel degradation and price escalation,
       and ignores fixed subscription fees that are the same with and without the investment.
     </p>

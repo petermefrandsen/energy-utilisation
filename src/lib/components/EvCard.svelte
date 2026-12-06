@@ -16,7 +16,7 @@
       <NumberField label="Driving, all cars" bind:value={ev.annualKm} unit="km/yr" step={1000} min={0} />
       <NumberField label="Consumption" bind:value={ev.kWhPer100Km} unit="kWh/100 km" step={1} min={0} />
       <NumberField label="Charger power" bind:value={ev.chargerKW} unit="kW" step={0.1} min={0} hint="3.7 kW (1-phase 16 A), 11 kW (3-phase 16 A)" />
-      <NumberField label="Grid connection" bind:value={tariffs.gridConnectionKW} unit="kW" step={0.1} min={1} hint="3×25 A ≈ 17.3 kW, 3×35 A ≈ 24.2 kW, 3×63 A ≈ 43.6 kW" />
+      <NumberField label="Grid connection" bind:value={tariffs.gridConnectionKW} unit="kW" step={0.1} min={1} hint="3×25 A ≈ 17.3 kW, 3×35 A ≈ 24.2 kW. Your main fuse is in Eloverblik master data." />
       <NumberField label="Charging efficiency" bind:value={ev.chargingEfficiency} unit="%" step={1} factor={100} />
       <span></span>
       <NumberField label="Plugged in from" bind:value={ev.arriveHour} unit=":00" step={1} min={0} max={23} hint="Same hour as 'Ready by' means the car is always plugged in" />

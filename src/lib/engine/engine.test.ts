@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyse, irr, npv, paybackYear } from './finance';
-import { parseCsv, parseNumber, toHourlySeries, guessValueColumn } from './csv';
+import { parseCsv, parseNumber, toHourlySeries, guessValueColumn, splitEvCharging } from './csv';
 import { sampleConsumption, samplePvPerKWp, sampleSpot } from './sampleData';
 import { DEFAULT_TARIFFS } from './tariffs';
 import { HOURS_PER_YEAR, type Inputs } from './types';
@@ -89,13 +89,38 @@ describe('csv', () => {
 
   it('reads an Eloverblik-style export', () => {
     const rows = ['Fra_dato;Til_dato;Mængde;Måleenhed;Kvalitet;Type'];
-    for (let h = 0; h < 48; h++) rows.push(`01-01-2024 00:00:00;01-01-2024 01:00:00;0,5;KWH;Målt;Tidsserie`);
+    for (let h = 0; h < 48; h++) rows.push(`0${1 + Math.floor(h / 24)}-01-2024 ${String(h % 24).padStart(2, '0')}:00:00;x;0,5;KWH;Målt;Tidsserie`);
     const csv = parseCsv(rows.join('\n'));
     const col = guessValueColumn(csv);
     expect(csv.headers[col]).toBe('Mængde');
     const { series, warnings } = toHourlySeries(csv, col, 'sum');
-    expect(series[100]).toBeCloseTo(0.5);
-    expect(warnings.length).toBeGreaterThan(0);
+    expect(series[30]).toBeCloseTo(0.5);
+    expect(warnings[0]).toMatch(/latest 12 months/);
+  });
+
+  it('uses the latest 12 months of a multi-year export on calendar hours', () => {
+    const rows = ['Metering_point_ID;From_date;To_date;Volume;Measuring_unit'];
+    const start = Date.UTC(2023, 0, 1);
+    for (let h = 0; h < 8760 * 2 + 24; h++) {
+      const d = new Date(start + h * 3600_000);
+      const p = (x: number) => String(x).padStart(2, '0');
+      const ts = `${p(d.getUTCDate())}-${p(d.getUTCMonth() + 1)}-${d.getUTCFullYear()} ${p(d.getUTCHours())}:00:00`;
+      // value = year marker so we can see which year was used
+      rows.push(`\t571000000000000000;${ts};${ts};${d.getUTCFullYear() === 2023 ? '1,0' : '2,0'};KWH`);
+    }
+    const csv = parseCsv(rows.join('\n'));
+    const col = guessValueColumn(csv);
+    expect(csv.headers[col]).toBe('Volume');
+    const { series } = toHourlySeries(csv, col, 'sum');
+    expect(series[24 * 100]).toBeCloseTo(2); // April = 2024
+  });
+
+  it('splits car charging from measured consumption', () => {
+    const s = new Float64Array(8760).fill(0.4);
+    s[22] = 11.4;
+    const r = splitEvCharging(s);
+    expect(r.evKWh).toBeCloseTo(11);
+    expect(r.house[22]).toBeCloseTo(0.4);
   });
 });
 

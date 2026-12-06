@@ -1,4 +1,5 @@
 import { hourInfo } from './calendar';
+import { HOUSE_PROFILE_PER_1000_KWH } from './houseProfile';
 import { HOURS_PER_YEAR, type HourlySeries } from './types';
 
 /** Small deterministic PRNG (mulberry32) so sample data is identical on every load. */
@@ -26,17 +27,18 @@ export function scaleToTotal(s: HourlySeries, total: number): HourlySeries {
   return out;
 }
 
-/** Synthetic Danish household consumption, scaled to `annualKWh`. */
+/**
+ * Household consumption excl. car charging, scaled to `annualKWh`. Uses a month × hour profile
+ * measured in a real Danish house, with weekend and random hour-to-hour variation added.
+ */
 export function sampleConsumption(annualKWh = 4000, seed = 1): HourlySeries {
   const r = rng(seed);
   const s = new Float64Array(HOURS_PER_YEAR);
-  const daily = [0.45, 0.4, 0.38, 0.37, 0.38, 0.45, 0.75, 1.0, 0.85, 0.7, 0.65, 0.7, 0.75, 0.7, 0.7, 0.8, 1.05, 1.45, 1.6, 1.45, 1.25, 1.05, 0.8, 0.6];
   for (let i = 0; i < HOURS_PER_YEAR; i++) {
-    const { dayOfYear, hourOfDay, weekday } = hourInfo(i);
-    const seasonal = 1 + 0.25 * Math.cos((2 * Math.PI * (dayOfYear - 15)) / 365);
-    const weekend = weekday >= 5 && hourOfDay >= 9 && hourOfDay <= 16 ? 1.25 : 1;
-    const noise = Math.max(0.3, 1 + 0.25 * normal(r));
-    s[i] = daily[hourOfDay] * seasonal * weekend * noise;
+    const { month, hourOfDay, weekday } = hourInfo(i);
+    const weekend = weekday >= 5 && hourOfDay >= 9 && hourOfDay <= 16 ? 1.2 : 1;
+    const noise = Math.max(0.3, 1 + 0.3 * normal(r));
+    s[i] = HOUSE_PROFILE_PER_1000_KWH[month][hourOfDay] * weekend * noise;
   }
   return scaleToTotal(s, annualKWh);
 }

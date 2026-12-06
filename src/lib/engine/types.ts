@@ -127,6 +127,8 @@ export interface EvConfig {
   homeWeekends?: boolean;
   /** Share of grid energy that ends up in the car battery, e.g. 0.9 */
   chargingEfficiency: number;
+  /** Cars use more energy per km in cold months (kWhPer100Km is then the yearly average) */
+  seasonal?: boolean;
 }
 
 export interface Inputs {

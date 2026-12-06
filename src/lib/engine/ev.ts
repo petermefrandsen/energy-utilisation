@@ -11,6 +11,14 @@ export interface EvLoad {
   limitedHours: number;
 }
 
+/**
+ * Energy per km by month relative to the yearly average (heating and cold batteries in winter).
+ * Roughly +20 % in Dec–Feb and −15 % in summer, normalised so the year averages 1.
+ */
+const RAW_SEASON = [1.25, 1.25, 1.15, 1.0, 0.92, 0.88, 0.88, 0.88, 0.92, 1.0, 1.15, 1.25];
+const SEASON_MEAN = RAW_SEASON.reduce((a, b) => a + b, 0) / 12;
+export const EV_SEASON_FACTORS = RAW_SEASON.map((f) => f / SEASON_MEAN);
+
 /** Total driving per year: the cars' km added up, or `annualKm` when no cars are listed. */
 export function evAnnualKm(ev: EvConfig): number {
   return ev.cars && ev.cars.length ? ev.cars.reduce((a, c) => a + Math.max(0, c.annualKm || 0), 0) : ev.annualKm;
@@ -61,7 +69,7 @@ export function evLoadSeries(
       const p = new Map(hours.map((h) => [h, price(h)]));
       hours.sort((a, b) => p.get(a)! - p.get(b)!);
     }
-    let need = daily;
+    let need = ev.seasonal ? daily * EV_SEASON_FACTORS[hourInfo(d * 24).month] : daily;
     for (const h of hours) {
       if (need <= 1e-9) break;
       const headroom = Math.max(0, tariffs.gridConnectionKW - baseLoad[h] - series[h]);

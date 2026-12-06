@@ -34,6 +34,7 @@
       <NumberField label="Plugged in from" bind:value={ev.arriveHour} unit=":00" step={1} min={0} max={23} hint="Same hour as 'Ready by' means the car is always plugged in" />
       <NumberField label="Ready by" bind:value={ev.departHour} unit=":00" step={1} min={0} max={23} />
     </div>
+    <label class="check"><input type="checkbox" bind:checked={ev.seasonal} /> More energy per km in winter (about +20 % Dec–Feb)</label>
     <label class="check"><input type="checkbox" bind:checked={ev.homeWeekends} /> Plugged in all day on weekends</label>
     <label class="check"><input type="checkbox" bind:checked={ev.smartCharging} /> Smart charging in the cheapest hours</label>
     {#if ev.smartCharging}

@@ -54,7 +54,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  consumptionAnnualKWh: 4200,
+  consumptionAnnualKWh: 4750,
   scaleUploadedConsumption: false,
   uploadIncludesEv: true,
   pvAnnualYield: 950,
@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
       { name: 'Car 1', annualKm: 20075 },
       { name: 'Car 2', annualKm: 20075 },
     ],
-    kWhPer100Km: 16.8,
+    kWhPer100Km: 19,
     chargerKW: 11,
     arriveHour: 16,
     departHour: 7,
@@ -79,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
     solarAware: true,
     homeWeekends: true,
     chargingEfficiency: 0.9,
+    seasonal: true,
   },
   extraLoads: [],
   tariffs: DEFAULT_TARIFFS,
@@ -99,7 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-const STORAGE_KEY = 'energy-utilisation:settings:v6';
+const STORAGE_KEY = 'energy-utilisation:settings:v7';
 
 function load(): Settings {
   const fresh = structuredClone(DEFAULT_SETTINGS);

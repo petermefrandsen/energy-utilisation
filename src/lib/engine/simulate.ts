@@ -23,6 +23,7 @@ export interface YearSimulation {
 export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
   const { consumption, pvPerKWp, spot, tariffs, pv, battery, investment } = inputs;
   const baselineLoad = inputs.baselineConsumption ?? consumption;
+  const house = inputs.houseConsumption;
   const n = HOURS_PER_YEAR;
   const flows: HourlyFlows = {
     gridImport: new Float64Array(n),
@@ -84,8 +85,10 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
         soc += charge * etaOneWay;
         surplus -= charge;
       }
-      if (deficit > 0 && !isCheap) {
-        discharge = Math.min(deficit, pmax, soc * etaOneWay);
+      // Unless allowed to cover the cars, the battery only serves the house's own load
+      const coverable = battery.coverCars || !house ? deficit : Math.min(deficit, Math.max(0, house[i] - prod));
+      if (coverable > 0 && !isCheap) {
+        discharge = Math.min(coverable, pmax, soc * etaOneWay);
         soc -= discharge / etaOneWay;
         deficit -= discharge;
       }

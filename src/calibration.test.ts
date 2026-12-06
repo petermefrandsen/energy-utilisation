@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analyse, batterySizeScenarios, sampleConsumption, samplePvPerKWp, sampleSpot, techScenarios } from './lib/engine';
+import { analyse, batterySizeScenarios, consumptionBreakdown, sampleConsumption, samplePvPerKWp, sampleSpot, savingPotential, techScenarios, weeklyStats } from './lib/engine';
 import { DEFAULT_SETTINGS } from './lib/state.svelte';
 
 const dir = new URL('../public/data/', import.meta.url);
@@ -97,6 +97,26 @@ describe.skipIf(!hasData)('calibration on bundled data', () => {
             [`${r.capacityKWh} kWh`, `alone: yr1 ${Math.round(r.batteryOnly.r.yearOneSavings)} NPV ${Math.round(r.batteryOnly.r.npv)}`, `with solar: yr1 ${Math.round(w.yearOneSavings)} NPV ${Math.round(w.npv)} payback ${w.simplePaybackYears?.toFixed(1)} selfsuff ${(w.selfSufficiencyRatio * 100).toFixed(0)}% discharge ${Math.round(discharge)} toCars ${Math.round(w.ev?.fromBatteryKWh ?? 0)} curtailed ${Math.round(w.energy.curtailed)} export ${Math.round(w.energy.gridExport)}`].join(' | '),
           );
         }
+      }
+    }
+    // New views on the latest period: consumption split, weekly stats, battery saving potential
+    if (latest) {
+      const spot = load(latest.file);
+      const base = { consumption: sampleConsumption(s.consumptionAnnualKWh), ev: s.ev, pvPerKWp: pvEntry ? load(pvEntry.file) : samplePvPerKWp(s.pvAnnualYield), spot, tariffs: s.tariffs, pv: s.pv, battery: s.battery, investment: s.investment };
+      const r0 = analyse(base);
+      const b = consumptionBreakdown(r0.loads.house, r0.loads.ev, s.ev.cars ?? []);
+      lines.push(`--- views, ${latest.label ?? latest.year}`);
+      lines.push(`consumption total ${Math.round(b.year.total)} house ${Math.round(b.year.house)} cars ${Math.round(b.year.cars)} per car ${b.year.perCar.map(Math.round).join('/')}`);
+      lines.push('monthly house/cars: ' + b.months.map((m) => `${Math.round(m.house)}/${Math.round(m.cars)}`).join(' '));
+      const w = weeklyStats(r0.flows.pvProduction, spot, r0.importPrices);
+      const top = [...w].sort((a, c) => c.avgImport - a.avgImport);
+      lines.push(`weeks: best solar ${Math.round(Math.max(...w.map((x) => x.pvKWh)))} kWh, dearest wk ${top[0].week} ${top[0].avgImport.toFixed(2)}, cheapest wk ${top[51].week} ${top[51].avgImport.toFixed(2)}`);
+      const p = savingPotential(r0.loads.house, r0.importPrices, s.battery);
+      lines.push(`potential ${s.battery.capacityKWh} kWh/${s.battery.powerKW} kW: avg spread ${p.year.avgSpread.toFixed(2)}, peak-4h house ${p.year.peakLoadPerDay.toFixed(1)} kWh/day, shift ${p.year.shiftedPerDay.toFixed(1)} kWh/day, theoretical ${Math.round(p.year.theoretical)}, load-limited ${Math.round(p.year.withLoadLimit)}`);
+      lines.push('potential monthly load-limited: ' + p.months.map((m) => Math.round(m.withLoadLimit)).join(' '));
+      for (const cover of [false, true]) {
+        const scs = techScenarios({ ...base, battery: { ...s.battery, coverCars: cover } });
+        lines.push(`coverCars ${cover}: ` + scs.map((x) => `${x.label} y1 ${Math.round(x.r.yearOneSavings)} NPV ${Math.round(x.r.npv)} toCars ${Math.round(x.r.ev?.fromBatteryKWh ?? 0)}`).join(' | '));
       }
     }
     // Tariff comparison on the latest period: 2026 tariffs (old app defaults) vs 2027 + Tarifmodel 3.5 variants

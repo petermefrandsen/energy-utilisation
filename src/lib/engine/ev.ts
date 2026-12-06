@@ -11,6 +11,11 @@ export interface EvLoad {
   limitedHours: number;
 }
 
+/** Total driving per year: the cars' km added up, or `annualKm` when no cars are listed. */
+export function evAnnualKm(ev: EvConfig): number {
+  return ev.cars && ev.cars.length ? ev.cars.reduce((a, c) => a + Math.max(0, c.annualKm || 0), 0) : ev.annualKm;
+}
+
 /**
  * Hourly EV charging load. Each day the car arrives at `arriveHour` and must be charged by
  * `departHour`. Charging power is limited by the charger and by the grid connection minus the
@@ -25,10 +30,11 @@ export function evLoadSeries(
   pvProduction?: HourlySeries,
 ): EvLoad {
   const series = new Float64Array(HOURS_PER_YEAR);
-  if (!ev.enabled || ev.annualKm <= 0) return { series, annualKWh: 0, unmetKWh: 0, limitedHours: 0 };
+  const km = evAnnualKm(ev);
+  if (!ev.enabled || km <= 0) return { series, annualKWh: 0, unmetKWh: 0, limitedHours: 0 };
 
   const eff = Math.min(1, Math.max(0.5, ev.chargingEfficiency || 1));
-  const daily = (ev.annualKm * ev.kWhPer100Km) / 100 / 365 / eff;
+  const daily = (km * ev.kWhPer100Km) / 100 / 365 / eff;
   const useSolar = !!pvProduction && ev.solarAware;
   // Cost of charging 1 kWh in hour h: solar surplus is worth the export price, the rest costs the import price
   const price = (h: number) => {

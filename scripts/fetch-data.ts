@@ -40,9 +40,14 @@ interface Manifest {
 async function main() {
   await mkdir(OUT, { recursive: true });
   const manifest: Manifest = { generated: new Date().toISOString(), spot: [], pv: [] };
-  const spotYear = new Date().getUTCFullYear() - 1;
+  const lastYear = new Date().getUTCFullYear() - 1;
+  // DK1: last four full years (incl. the 2022 price crisis) for sensitivity; DK2: last year only
+  const jobs: [PriceArea, number][] = [
+    ...[3, 2, 1, 0].map((k): [PriceArea, number] => ['DK1', lastYear - k]),
+    ['DK2', lastYear],
+  ];
 
-  for (const area of ['DK1', 'DK2'] as PriceArea[]) {
+  for (const [area, spotYear] of jobs) {
     try {
       const values = round(await retry(() => fetchSpotYear(area, spotYear)), 4);
       const file = `spot-${area}-${spotYear}.json`;
@@ -51,9 +56,9 @@ async function main() {
       manifest.spot.push({ area, year: spotYear, file, mean });
       console.log(`spot ${area} ${spotYear}: mean ${mean.toFixed(3)} DKK/kWh`);
     } catch (e) {
-      console.warn(`spot ${area} failed: ${(e as Error).message}`);
+      console.warn(`spot ${area} ${spotYear} failed: ${(e as Error).message}`);
     }
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, 5000));
   }
 
   for (const angle of ANGLES) {

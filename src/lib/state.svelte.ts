@@ -43,6 +43,8 @@ export interface Settings {
   pvEastWest: boolean;
   spotMean: number;
   spotArea: 'DK1' | 'DK2';
+  /** Price year from the bundled data; 0 = latest available */
+  spotYear: number;
   ev: EvConfig;
   extraLoads: ExtraLoad[];
   tariffs: GridTariffs;
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pvEastWest: false,
   spotMean: 0.6,
   spotArea: 'DK1',
+  spotYear: 0,
   ev: {
     enabled: true,
     annualKm: 40150,
@@ -161,7 +164,9 @@ class AppState {
     return s.pvEastWest ? [pick(-90), pick(90)] : [pick(s.pvAspect)];
   });
 
-  spotFileWanted = $derived(this.manifest?.spot.find((e) => e.area === this.settings.spotArea) ?? null);
+  /** Bundled price years for the chosen area, newest first */
+  spotEntries = $derived((this.manifest?.spot ?? []).filter((e) => e.area === this.settings.spotArea).sort((a, b) => b.year - a.year));
+  spotFileWanted = $derived(this.spotEntries.find((e) => e.year === this.settings.spotYear) ?? this.spotEntries[0] ?? null);
 
   /** Description of where the PV data comes from */
   pvSourceLabel = $derived.by(() => {

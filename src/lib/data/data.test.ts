@@ -35,8 +35,13 @@ describe('fetchSpotYear', () => {
     const urls: string[] = [];
     const fake = (async (url: string) => {
       urls.push(url);
-      if (url.includes('/Elspotprices')) return jsonResponse({ records: [{ HourUTC: '2024-12-31T23:00:00', SpotPriceDKK: 500 }] });
-      return jsonResponse({ records: [{ TimeUTC: '2025-12-31T22:00:00', DayAheadPriceDKK: 1000 }] });
+      const recs: Record<string, unknown>[] = [];
+      if (url.includes('/Elspotprices')) {
+        for (let h = 0; h < 8000; h++) recs.push({ PriceArea: 'DK1', HourUTC: new Date(Date.UTC(2024, 11, 31, 23) + h * 3600_000).toISOString().slice(0, 19), SpotPriceDKK: 500 });
+      } else {
+        recs.push({ PriceArea: 'DK1', TimeUTC: '2025-12-31T22:00:00', DayAheadPriceDKK: 1000 });
+      }
+      return jsonResponse({ records: recs });
     }) as unknown as typeof fetch;
     const v = await fetchSpotYear('DK1', 2025, fake);
     expect(urls.length).toBe(2);

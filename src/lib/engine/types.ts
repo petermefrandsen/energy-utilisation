@@ -76,6 +76,8 @@ export interface BatteryConfig {
   roundTripEfficiency: number;
   /** Also charge from grid in cheap hours to discharge in expensive hours */
   gridArbitrage: boolean;
+  /** Let the battery also cover car charging. Off: it only covers the house's own (inflexible) load. */
+  coverCars?: boolean;
 }
 
 export interface Investment {
@@ -98,9 +100,18 @@ export interface Investment {
   priceEscalation: number;
 }
 
+export interface CarConfig {
+  name: string;
+  /** Driving per year, km */
+  annualKm: number;
+}
+
 export interface EvConfig {
   enabled: boolean;
+  /** Total driving per year, km. Ignored when `cars` is set (the cars' km are added up). */
   annualKm: number;
+  /** Cars sharing the charger; energy is split by km */
+  cars?: CarConfig[];
   kWhPer100Km: number;
   /** Charger power, kW */
   chargerKW: number;
@@ -125,6 +136,8 @@ export interface Inputs {
   ev?: EvConfig;
   /** Set internally: load used for the no-investment baseline when it differs from `consumption` */
   baselineConsumption?: HourlySeries;
+  /** Set internally: the house's own load without car charging */
+  houseConsumption?: HourlySeries;
   pvPerKWp: HourlySeries; // kWh per kWp per hour
   spot: HourlySeries; // DKK/kWh excl. VAT
   tariffs: GridTariffs;
@@ -190,6 +203,9 @@ export interface EvSummary {
 
 export interface Result {
   ev: EvSummary | null;
+  /** Hourly loads in the scenario: house (incl. extra loads) and car charging */
+  loads: { house: HourlySeries; ev: HourlySeries };
+  importPrices: HourlySeries;
   energy: YearEnergySummary;
   selfConsumptionRatio: number;
   selfSufficiencyRatio: number;

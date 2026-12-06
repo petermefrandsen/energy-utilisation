@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { EvConfig, EvSummary, GridTariffs } from '../engine';
+  import { evAnnualKm, type EvConfig, type EvSummary, type GridTariffs } from '../engine';
   import { fmtKWh } from '../format';
   import NumberField from './NumberField.svelte';
 
@@ -13,7 +13,19 @@
   </div>
   {#if ev.enabled}
     <div class="grid">
-      <NumberField label="Driving, all cars" bind:value={ev.annualKm} unit="km/yr" step={1000} min={0} />
+      {#if ev.cars?.length}
+        {#each ev.cars as car, k (k)}
+          <label class="select"><span>Name</span><input bind:value={car.name} /></label>
+          <NumberField label="Driving" bind:value={car.annualKm} unit="km/yr" step={1000} min={0} />
+        {/each}
+        <span class="sum">All cars: {evAnnualKm(ev).toLocaleString('da-DK')} km/yr</span>
+        <span class="actions">
+          <button class="link" onclick={() => ev.cars!.push({ name: `Car ${ev.cars!.length + 1}`, annualKm: 15000 })}>Add car</button>
+          {#if ev.cars.length > 1}<button class="link" onclick={() => ev.cars!.pop()}>Remove last</button>{/if}
+        </span>
+      {:else}
+        <NumberField label="Driving, all cars" bind:value={ev.annualKm} unit="km/yr" step={1000} min={0} />
+      {/if}
       <NumberField label="Consumption" bind:value={ev.kWhPer100Km} unit="kWh/100 km" step={1} min={0} />
       <NumberField label="Charger power" bind:value={ev.chargerKW} unit="kW" step={0.1} min={0} hint="3.7 kW (1-phase 16 A), 11 kW (3-phase 16 A)" />
       <NumberField label="Grid connection" bind:value={tariffs.gridConnectionKW} unit="kW" step={0.1} min={1} hint="3×25 A ≈ 17.3 kW, 3×35 A ≈ 24.2 kW. Your main fuse is in Eloverblik master data." />
@@ -78,5 +90,31 @@
     margin: 0;
     font-size: 12px;
     color: var(--text-secondary);
+  }
+  .select {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .select span {
+    color: var(--text-secondary);
+  }
+  .select input {
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-1);
+    color: var(--text-primary);
+    font: inherit;
+  }
+  .sum {
+    font-size: 13px;
+    align-self: center;
+  }
+  .actions {
+    display: flex;
+    gap: 12px;
+    align-self: center;
   }
 </style>

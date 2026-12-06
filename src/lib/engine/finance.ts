@@ -1,12 +1,12 @@
 import { MONTH_LABELS, hourInfo } from './calendar';
 import { simulateYear } from './simulate';
-import { evLoadSeries } from './ev';
+import { evAnnualKm, evLoadSeries } from './ev';
 import type { CashflowRow, EvSummary, Inputs, MonthlyRow, Result } from './types';
 
 /** Add EV charging to the loads: scheduled without solar for the baseline, with solar for the scenario. */
 function withEv(raw: Inputs): { inputs: Inputs; ev: EvSummary | null; evSeries: Float64Array | null } {
   const ev = raw.ev;
-  if (!ev || !ev.enabled || ev.annualKm <= 0) return { inputs: raw, ev: null, evSeries: null };
+  if (!ev || !ev.enabled || evAnnualKm(ev) <= 0) return { inputs: { ...raw, houseConsumption: raw.consumption }, ev: null, evSeries: null };
   const house = raw.consumption;
   const n = house.length;
   const base = evLoadSeries(ev, house, raw.tariffs, raw.spot);
@@ -26,7 +26,7 @@ function withEv(raw: Inputs): { inputs: Inputs; ev: EvSummary | null; evSeries: 
     if (pvProd) fromSolar += Math.min(scen.series[i], Math.max(0, pvProd[i] - house[i]));
   }
   return {
-    inputs: { ...raw, consumption, baselineConsumption },
+    inputs: { ...raw, consumption, baselineConsumption, houseConsumption: house },
     ev: { annualKWh: scen.annualKWh, unmetKWh: scen.unmetKWh, limitedHours: scen.limitedHours, fromSolarKWh: fromSolar, fromBatteryKWh: 0 },
     evSeries: scen.series,
   };
@@ -89,9 +89,11 @@ export function analyse(raw: Inputs): Result {
   const f = first.flows;
   if (ev && evSeries) {
     let fromBattery = 0;
+    const house = inputs.houseConsumption ?? inputs.consumption;
     for (let i = 0; i < evSeries.length; i++) {
-      const load = inputs.consumption[i];
-      if (evSeries[i] > 0 && load > 0) fromBattery += f.batteryDischarge[i] * (evSeries[i] / load);
+      // The battery covers the house first; anything beyond the house's remaining need went to the cars
+      const houseNeed = Math.max(0, house[i] - f.pvProduction[i]);
+      if (evSeries[i] > 0) fromBattery += Math.max(0, f.batteryDischarge[i] - houseNeed);
     }
     ev.fromBatteryKWh = fromBattery;
   }
@@ -150,6 +152,8 @@ export function analyse(raw: Inputs): Result {
 
   return {
     ev,
+    loads: { house: inputs.houseConsumption ?? inputs.consumption, ev: evSeries ?? new Float64Array(inputs.consumption.length) },
+    importPrices: first.importPrices,
     energy: {
       consumption,
       pvProduction,

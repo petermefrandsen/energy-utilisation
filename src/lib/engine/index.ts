@@ -7,3 +7,4 @@ export * from './finance';
 export * from './csv';
 export * from './ev';
 export * from './scenarios';
+export * from './insights';

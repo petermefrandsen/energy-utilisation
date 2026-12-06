@@ -202,3 +202,57 @@ describe('tariff model change', () => {
     expect(gridTariffAt(off, winterPeak, 5)).toBeCloseTo(t.winter.peak);
   });
 });
+
+import { consumptionBreakdown, savingPotential, weeklyStats } from './insights';
+
+describe('insights', () => {
+  it('splits car energy by km and adds up per month', () => {
+    const house = new Float64Array(HOURS_PER_YEAR).fill(0.5);
+    const ev = new Float64Array(HOURS_PER_YEAR).fill(1);
+    const b = consumptionBreakdown(house, ev, [{ name: 'A', annualKm: 30000 }, { name: 'B', annualKm: 10000 }]);
+    expect(b.year.house).toBeCloseTo(4380);
+    expect(b.year.perCar[0]).toBeCloseTo(8760 * 0.75);
+    expect(b.months.reduce((a, m) => a + m.total, 0)).toBeCloseTo(b.year.total);
+  });
+
+  it('limits battery savings to the house load in dear hours', () => {
+    // Price 1 kr all day, 3 kr in hours 17–20; house uses 0.5 kWh every hour
+    const price = new Float64Array(HOURS_PER_YEAR).map((_, i) => (i % 24 >= 17 && i % 24 < 21 ? 3 : 1));
+    const house = new Float64Array(HOURS_PER_YEAR).fill(0.5);
+    const p = savingPotential(house, price, { capacityKWh: 10, powerKW: 10, roundTripEfficiency: 1 });
+    // Only 4 × 0.5 = 2 kWh a day can be moved, each saving 2 kr
+    expect(p.year.shiftedPerDay).toBeCloseTo(2);
+    expect(p.year.withLoadLimit).toBeCloseTo(365 * 4);
+    // Unlimited: 10 kWh a day across the 4 dear hours (power 10 kW is enough)
+    expect(p.year.theoretical).toBeCloseTo(365 * 20);
+  });
+
+  it('gives 52 weeks of solar and prices', () => {
+    const w = weeklyStats(new Float64Array(HOURS_PER_YEAR).fill(1), new Float64Array(HOURS_PER_YEAR).fill(0.5), new Float64Array(HOURS_PER_YEAR).fill(2));
+    expect(w).toHaveLength(52);
+    expect(w[0].pvKWh).toBeCloseTo(168);
+    expect(w[51].pvKWh).toBeCloseTo(192);
+    expect(w[10].avgSpot).toBeCloseTo(0.5);
+    expect(w[10].avgDailySpread).toBeCloseTo(0);
+  });
+});
+
+describe('battery and cars', () => {
+  it('does not discharge into car charging unless allowed', () => {
+    const consumption = new Float64Array(HOURS_PER_YEAR).fill(0.3);
+    const base: Inputs = {
+      consumption,
+      ev: { enabled: true, annualKm: 20000, kWhPer100Km: 18, chargerKW: 11, arriveHour: 17, departHour: 7, smartCharging: false, solarAware: false, chargingEfficiency: 1 },
+      pvPerKWp: samplePvPerKWp(950),
+      spot: sampleSpot(0.6),
+      tariffs: DEFAULT_TARIFFS,
+      pv: { enabled: true, kWp: 10, degradation: 0 },
+      battery: { enabled: true, capacityKWh: 10, powerKW: 5, roundTripEfficiency: 0.9, gridArbitrage: false },
+      investment: { pvCostPerKWp: 6000, batteryCostPerKWh: 4000, fixedInstallCost: 0, yearlyOandM: 0, inverterReplacementCost: 0, inverterReplacementYear: 0, lifetimeYears: 10, discountRate: 0.04, priceEscalation: 0 },
+    };
+    const houseOnly = analyse(base);
+    const withCars = analyse({ ...base, battery: { ...base.battery, coverCars: true } });
+    expect(houseOnly.ev!.fromBatteryKWh).toBeLessThan(1);
+    expect(withCars.ev!.fromBatteryKWh).toBeGreaterThan(100);
+  });
+});

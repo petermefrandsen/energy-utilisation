@@ -67,6 +67,10 @@ export const DEFAULT_SETTINGS: Settings = {
   ev: {
     enabled: true,
     annualKm: 40150,
+    cars: [
+      { name: 'Car 1', annualKm: 20075 },
+      { name: 'Car 2', annualKm: 20075 },
+    ],
     kWhPer100Km: 16.8,
     chargerKW: 11,
     arriveHour: 16,
@@ -79,7 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   extraLoads: [],
   tariffs: DEFAULT_TARIFFS,
   pv: { enabled: true, kWp: 13.5, degradation: 0.005 },
-  battery: { enabled: true, capacityKWh: 9.2, powerKW: 10, roundTripEfficiency: 0.9, gridArbitrage: false },
+  battery: { enabled: true, capacityKWh: 9.2, powerKW: 10, roundTripEfficiency: 0.9, gridArbitrage: false, coverCars: false },
   investment: {
     pvCostPerKWp: 6500,
     batteryCostPerKWh: 4000,
@@ -95,7 +99,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-const STORAGE_KEY = 'energy-utilisation:settings:v5';
+const STORAGE_KEY = 'energy-utilisation:settings:v6';
 
 function load(): Settings {
   const fresh = structuredClone(DEFAULT_SETTINGS);

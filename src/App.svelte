@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { analyse, MONTH_LABELS, type Scenario, type SizeRow } from './lib/engine';
+  import { analyse, type Scenario, type SizeRow } from './lib/engine';
   import type { WorkerRequest, WorkerResponse } from './lib/scenarioWorker';
   import { fetchSpotYear } from './lib/data/energidataservice';
   import { app } from './lib/state.svelte';
@@ -16,6 +16,9 @@
   import YearTable from './lib/components/YearTable.svelte';
   import MonthValueTable from './lib/components/MonthValueTable.svelte';
   import SizeTable from './lib/components/SizeTable.svelte';
+  import ConsumptionCard from './lib/components/ConsumptionCard.svelte';
+  import WeeklyCard from './lib/components/WeeklyCard.svelte';
+  import PotentialCard from './lib/components/PotentialCard.svelte';
 
   const s = app.settings;
 
@@ -80,7 +83,28 @@
   let tilts = $derived([...new Set((app.manifest?.pv ?? []).map((e) => e.angle))].sort((a, b) => a - b));
   let aspects = $derived([...new Set((app.manifest?.pv ?? []).map((e) => e.aspect))].sort((a, b) => a - b));
 
-  let showTable = $state(false);
+  /** Plain-language verdict from the technology comparison */
+  let answer = $derived.by(() => {
+    if (!techRows.length) return '';
+    const by = (l: string) => techRows.find((x) => x.label === l)?.r;
+    const solar = by('Solar only');
+    const bat = by('Battery only');
+    const both = by('Solar + battery');
+    if (!solar || !bat || !both) return '';
+    const kr = (v: number) => fmtDkk(v);
+    const verdict = (r: typeof solar) => (r.npv >= 0 ? `pays off (net value ${kr(r.npv)}, payback ${fmtNum(r.simplePaybackYears ?? 0)} years)` : `does not pay off (net value ${kr(r.npv)})`);
+    const best = [
+      ['solar panels alone', solar],
+      ['a battery alone', bat],
+      ['solar panels with a battery', both],
+    ].sort((a, b) => (b[1] as typeof solar).npv - (a[1] as typeof solar).npv)[0];
+    return [
+      `<b>Best: ${best[0]}.</b>`,
+      `Solar alone ${verdict(solar)}.`,
+      `Adding the ${fmtNum(s.battery.capacityKWh)} kWh battery ${both.npv > solar.npv ? `adds ${kr(both.npv - solar.npv)}` : `costs ${kr(solar.npv - both.npv)} more than it saves`}.`,
+      `A battery without solar ${verdict(bat)}.`,
+    ].join(' ');
+  });
 
   $effect(() => {
     // Persist settings whenever they change
@@ -207,6 +231,8 @@
           <NumberField label="Round-trip efficiency" bind:value={s.battery.roundTripEfficiency} unit="%" step={1} factor={100} />
         </div>
         <label class="check"><input type="checkbox" bind:checked={s.battery.gridArbitrage} /> Also charge from grid in cheap hours (simple price arbitrage)</label>
+        <label class="check"><input type="checkbox" bind:checked={s.battery.coverCars} /> Let the battery also charge the cars</label>
+        <p class="note">Off by default: the battery then only covers the house's own use, and the cars charge from the grid or solar in cheap hours.</p>
       {/if}
     </div>
 
@@ -285,12 +311,27 @@
   </section>
 
   <section class="results">
+    <div class="card answer">
+      <h2>The short answer</h2>
+      {#if answer}
+        <p class="lead">{@html answer}</p>
+      {:else}
+        <p class="note">Calculating…</p>
+      {/if}
+    </div>
+
     <Kpis r={result} />
+
+    <ConsumptionCard r={result} cars={s.ev.enabled ? (s.ev.cars ?? []) : []} />
+
+    <WeeklyCard r={result} spot={app.spot} kWp={s.pv.enabled ? s.pv.kWp : 0} />
+
+    <PotentialCard r={result} battery={s.battery} batteryOnly={techRows.find((x) => x.label === 'Battery only')} />
 
     <div class="card">
       <h2>Compare technologies</h2>
       <ScenarioTable rows={techRows} showDescription />
-      <p class="note">Uses the sizes and prices above, switching each technology on or off. The battery only covers the house's own use; it never sells to the grid.</p>
+      <p class="note">Uses the sizes and prices on the left, switching each technology on or off. The battery never sells to the grid.</p>
     </div>
 
     {#if sizeRows.length}
@@ -300,78 +341,37 @@
         <p class="note">
           Capacity in kWh is how much the battery stores; power in kW is how fast it can charge or discharge. Power here is
           at least {fmtNum(s.battery.powerKW)} kW or a third of the capacity. Battery price {fmtInt(s.investment.batteryCostPerKWh)} kr/kWh as set under
-          Investment, and the battery only covers your own use.
+          Investment.
         </p>
       </div>
     {/if}
 
-    {#if techRows.length}
-      <div class="card">
-        <h2>Where the savings come from, month by month</h2>
+    <details class="card more">
+      <summary><h2>More detail</h2></summary>
+
+      {#if techRows.length}
+        <h3>Where the savings come from, month by month</h3>
         <MonthValueTable rows={techRows} />
-        <p class="note">
-          Savings in year 1 compared with buying everything from the grid. "Battery on top of solar" is what the battery adds
-          when you already have solar panels.
-        </p>
-      </div>
-    {/if}
-
-    {#if yearRows.length > 1}
-      <div class="card">
-        <h2>Same setup, actual prices from each year</h2>
-        <YearTable rows={yearRows} />
-        <p class="note">
-          Actual hourly {s.spotArea} spot prices from Energi Data Service, with today's tariffs and taxes. Each period's prices are
-          repeated over the whole lifetime, so this shows how much the answer depends on the price level and volatility.
-        </p>
-      </div>
-    {/if}
-
-    <div class="card">
-      <h2>Pricing and policy scenarios</h2>
-      <ScenarioTable rows={policyRows} showDescription />
-      <p class="note">
-        Rules as of 2026: surplus is sold at spot price minus supplier fee and small Energinet feed-in tariffs; self-consumed power
-        avoids spot, tariffs, elafgift and VAT. Elafgift is cut to 0.8 øre in 2026–2027 and returns in 2028 unless extended.
-      </p>
-    </div>
-
-    <div class="card">
-      <h2>Cumulative cash flow</h2>
-      <CashflowChart rows={result.cashflows} />
-    </div>
-
-    <div class="card">
-      <div class="title-row">
-        <h2>Monthly energy, year 1</h2>
-        <button class="link" onclick={() => (showTable = !showTable)}>{showTable ? 'Show chart' : 'Show table'}</button>
-      </div>
-      {#if showTable}
-        <table>
-          <thead>
-            <tr><th>Month</th><th>Consumption</th><th>Solar</th><th>Import</th><th>Export</th><th>Cost before</th><th>Cost after</th></tr>
-          </thead>
-          <tbody>
-            {#each result.monthly as m (m.month)}
-              <tr>
-                <th>{MONTH_LABELS[m.month]}</th>
-                <td>{fmtKWh(m.consumption)}</td>
-                <td>{fmtKWh(m.pvProduction)}</td>
-                <td>{fmtKWh(m.gridImport)}</td>
-                <td>{fmtKWh(m.gridExport)}</td>
-                <td>{fmtDkk(m.baselineCost)}</td>
-                <td>{fmtDkk(m.scenarioCost)}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      {:else}
-        <MonthlyChart rows={result.monthly} />
+        <p class="note">Savings in year 1 compared with buying everything from the grid. "Battery on top of solar" is what the battery adds when you already have solar panels.</p>
       {/if}
-    </div>
 
-    <div class="card">
-      <h2>Energy balance, year 1</h2>
+      {#if yearRows.length > 1}
+        <h3>Same setup, actual prices from each year</h3>
+        <YearTable rows={yearRows} />
+        <p class="note">Actual hourly {s.spotArea} spot prices from Energi Data Service, with today's tariffs and taxes, repeated over the whole lifetime.</p>
+      {/if}
+
+      <h3>Pricing and policy scenarios</h3>
+      <ScenarioTable rows={policyRows} showDescription />
+      <p class="note">Surplus is sold at spot price minus supplier fee and small Energinet feed-in tariffs; self-consumed power avoids spot, tariffs, elafgift and VAT. Elafgift is 0.8 øre in 2027 and returns in 2028 unless extended.</p>
+
+      <h3>Cumulative cash flow</h3>
+      <CashflowChart rows={result.cashflows} />
+
+      <h3>Monthly energy, year 1</h3>
+      <MonthlyChart rows={result.monthly} />
+
+      <h3>Energy balance, year 1</h3>
       <dl class="balance">
         <dt>Consumption</dt><dd>{fmtKWh(result.energy.consumption)}</dd>
         <dt>Solar production</dt><dd>{fmtKWh(result.energy.pvProduction)}</dd>
@@ -384,7 +384,7 @@
         <dt>Peak grid import</dt><dd>{fmtNum(result.energy.peakImportKW)} kW of {fmtNum(s.tariffs.gridConnectionKW)} kW</dd>
         <dt>Hours over grid connection</dt><dd>{result.energy.hoursAtGridLimit}</dd>
       </dl>
-    </div>
+    </details>
 
     <p class="note">
       Proof of concept. Without uploads the app uses PVGIS solar data for Odder and Energi Data Service spot prices when they were bundled at build time, otherwise synthetic (generated, not measured) profiles. Consumption defaults to a month-by-hour profile from a real Danish house until you upload your own Eloverblik export.
@@ -522,33 +522,12 @@
   .reset {
     align-self: flex-start;
   }
-  .title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  .answer {
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-  }
-  th,
-  td {
-    padding: 6px 8px;
-    text-align: right;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  th:first-child {
-    text-align: left;
-  }
-  thead th {
-    color: var(--text-secondary);
-    font-weight: 500;
-  }
-  .card:has(table) {
-    overflow-x: auto;
+  .more h3 {
+    margin: 14px 0 0;
   }
   .balance {
     display: grid;

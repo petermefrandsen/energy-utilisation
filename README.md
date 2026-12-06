@@ -22,7 +22,7 @@ Svelte 5 + TypeScript + Vite, deployed to GitHub Pages.
 | Solar | 13.5 kWp on a 12° roof facing 256° (WSW); PVGIS hourly data for Odder for that roof plus a grid of tilts/orientations, fetched at build time | Upload CSV of kWh per kWp |
 | Spot prices | DK1/DK2 last full year from Energi Data Service, fetched at build time | Fetch any year live in the app, or upload CSV |
 | Battery | 9.2 kWh usable LFP, 10 kW | Edit in the app |
-| Tariffs | Dinel 2026 (grid area 233), Energinet 2026, OK El Højt Forbrug (0 øre markup), elafgift 0.8 øre 2026–27 then 72.7 øre | Edit in the app |
+| Tariffs | Year 1 = 2027. Dinel from 1 Jan 2027 (grid area 233, summer estimated), Energinet 2027 (10.5 øre), OK El Højt Forbrug (0 øre markup), elafgift 0.8 øre in 2027 then 72.7 øre, Tarifmodel 3.5 from 2028 (winter night ×1.25, winter peak ×0.85, estimated) | Edit in the app |
 
 If the build-time download fails, the app falls back to synthetic profiles.
 

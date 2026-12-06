@@ -41,6 +41,21 @@ export interface GridTariffs {
   exportYearlyFees: number;
   /** Max power through the grid connection (main fuse), kW. Applies to import and export. */
   gridConnectionKW: number;
+  /**
+   * Next grid tariff model (Tarifmodel 3.5, planned from 1 Jan 2028): winter night tariff up,
+   * winter peak down. Prices not published yet, so modelled as factors on the winter tariffs.
+   */
+  nextModel?: TariffModelChange;
+}
+
+export interface TariffModelChange {
+  enabled: boolean;
+  /** First year (1-based project year; year 1 = 2027) the new model applies */
+  fromYear: number;
+  /** Factor on the winter low (00–06) tariff, e.g. 1.25 */
+  winterLowFactor: number;
+  /** Factor on the winter peak (17–21) tariff, e.g. 0.85 */
+  winterPeakFactor: number;
 }
 
 export interface PvConfig {

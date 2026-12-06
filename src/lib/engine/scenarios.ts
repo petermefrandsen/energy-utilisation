@@ -32,7 +32,7 @@ export function policyScenarios(inputs: Inputs): Scenario[] {
     { label: 'Your settings', description: 'As entered under tariffs and taxes', r: analyse(inputs) },
     {
       label: 'Spot price minus fees',
-      description: `Typical 2026 production agreement: spot − ${fmt(t.exportFee)} supplier fee − ~1 øre Energinet feed-in`,
+      description: `Typical production agreement: spot − ${fmt(t.exportFee)} supplier fee − ~1 øre Energinet feed-in`,
       r: analyse(withTariffs(inputs, { exportMode: 'spot', exportExtraTariff: 0 })),
     },
     {
@@ -54,6 +54,16 @@ export function policyScenarios(inputs: Inputs): Scenario[] {
       label: 'Elafgift stays low',
       description: 'The 2026–2027 reduction to 0.8 øre is made permanent',
       r: analyse(withTariffs(inputs, { electricityTaxLater: t.electricityTaxNow })),
+    },
+    {
+      label: 'Tarifmodel 3.0 continues',
+      description: "Today's time-of-use model is kept after 2027 (no cheaper winter peak, no dearer winter night)",
+      r: analyse(withTariffs(inputs, { nextModel: t.nextModel ? { ...t.nextModel, enabled: false } : undefined })),
+    },
+    {
+      label: 'Stronger winter peak cut',
+      description: 'Tarifmodel 3.5 with a bigger shift: winter night ×1.5, winter peak ×0.7 from 2028',
+      r: analyse(withTariffs(inputs, { nextModel: { enabled: true, fromYear: t.nextModel?.fromYear ?? 2, winterLowFactor: 1.5, winterPeakFactor: 0.7 } })),
     },
   ];
 }

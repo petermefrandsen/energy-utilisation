@@ -184,3 +184,21 @@ describe('battery replacement', () => {
     expect(r.cashflows[15].costs - without.cashflows[15].costs).toBeCloseTo(10 * 4500 * 0.5, 6);
   });
 });
+
+import { gridTariffAt } from './tariffs';
+
+describe('tariff model change', () => {
+  // 15 Jan 03:00 (winter night) and 15 Jan 18:00 (winter peak), 15 Jul 18:00 (summer peak)
+  const winterNight = 14 * 24 + 3;
+  const winterPeak = 14 * 24 + 18;
+  const summerPeak = 195 * 24 + 18;
+  it('applies Tarifmodel 3.5 factors to winter night and peak from the given year only', () => {
+    const t = DEFAULT_TARIFFS;
+    expect(gridTariffAt(t, winterNight, 1)).toBeCloseTo(t.winter.low);
+    expect(gridTariffAt(t, winterNight, 2)).toBeCloseTo(t.winter.low * 1.25);
+    expect(gridTariffAt(t, winterPeak, 2)).toBeCloseTo(t.winter.peak * 0.85);
+    expect(gridTariffAt(t, summerPeak, 2)).toBeCloseTo(t.summer.peak);
+    const off = { ...t, nextModel: { ...t.nextModel!, enabled: false } };
+    expect(gridTariffAt(off, winterPeak, 5)).toBeCloseTo(t.winter.peak);
+  });
+});

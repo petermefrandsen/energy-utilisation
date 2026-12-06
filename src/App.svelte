@@ -230,7 +230,7 @@
 
     <details class="card">
       <summary><h2>4. Tariffs & taxes</h2></summary>
-      <p class="note">DKK/kWh excl. VAT. Defaults are Dinel's 2026 tariffs (grid area 233); check your grid company's tariff sheet. Low 00–06, peak 17–21, high otherwise. Winter is Oct–Mar.</p>
+      <p class="note">DKK/kWh excl. VAT. Defaults are Dinel's tariffs from 1 January 2027 (grid area 233); summer 2027 is estimated. Year 1 of the calculation is 2027. Low 00–06, peak 17–21, high otherwise. Winter is Oct–Mar.</p>
       <div class="grid three">
         <span></span><span class="col">Low</span><span class="col">High</span><span class="col">Peak</span>
         <span class="row">Winter</span>
@@ -243,13 +243,23 @@
         <NumberField label="" bind:value={s.tariffs.summer.peak} step={0.01} />
       </div>
       <div class="grid">
-        <NumberField label="Energinet tariffs" bind:value={s.tariffs.energinet} unit="DKK/kWh" step={0.01} />
+        <NumberField label="Energinet tariffs" bind:value={s.tariffs.energinet} unit="DKK/kWh" step={0.01} hint="2027: system 4.9 + net 5.6 øre" />
         <NumberField label="Supplier markup" bind:value={s.tariffs.supplierMarkup} unit="DKK/kWh" step={0.01} />
-        <NumberField label="Elafgift now" bind:value={s.tariffs.electricityTaxNow} unit="DKK/kWh" step={0.01} hint="Reduced to the EU minimum in 2026–2027" />
+        <NumberField label="Elafgift now" bind:value={s.tariffs.electricityTaxNow} unit="DKK/kWh" step={0.01} hint="0.8 øre (EU minimum) in 2026–2027" />
         <NumberField label="…for the first" bind:value={s.tariffs.electricityTaxNowYears} unit="years" step={1} min={0} />
-        <NumberField label="Elafgift afterwards" bind:value={s.tariffs.electricityTaxLater} unit="DKK/kWh" step={0.01} hint="Assumed back at the 2025 level" />
+        <NumberField label="Elafgift afterwards" bind:value={s.tariffs.electricityTaxLater} unit="DKK/kWh" step={0.01} hint="Current law: back from 2028 (~72.7 øre)" />
         <NumberField label="VAT" bind:value={s.tariffs.vat} unit="%" step={1} factor={100} />
       </div>
+      {#if s.tariffs.nextModel}
+        <h3>New tariff model (Tarifmodel 3.5)</h3>
+        <p class="note">Proposed from 1 January 2028: winter nights a bit dearer, the winter peak 17–21 a bit cheaper. Prices are not published yet, so the factors are estimates.</p>
+        <div class="grid">
+          <label class="check"><input type="checkbox" bind:checked={s.tariffs.nextModel.enabled} /> Use the new model</label>
+          <NumberField label="From year" bind:value={s.tariffs.nextModel.fromYear} step={1} min={1} hint="Year 2 = 2028" />
+          <NumberField label="Winter night factor" bind:value={s.tariffs.nextModel.winterLowFactor} step={0.05} />
+          <NumberField label="Winter peak factor" bind:value={s.tariffs.nextModel.winterPeakFactor} step={0.05} />
+        </div>
+      {/if}
       <h3>Selling surplus power</h3>
       <div class="grid">
         <label class="select">
@@ -264,9 +274,9 @@
         {:else}
           <NumberField label="Supplier fee" bind:value={s.tariffs.exportFee} unit="DKK/kWh" step={0.01} />
         {/if}
-        <NumberField label="Feed-in tariffs" bind:value={s.tariffs.exportGridTariff} unit="DKK/kWh" step={0.001} hint="Energinet 2026: indfødningstarif 0.50 + balancetarif 0.53 øre" />
+        <NumberField label="Feed-in tariffs" bind:value={s.tariffs.exportGridTariff} unit="DKK/kWh" step={0.001} hint="Energinet 2027: indfødningstarif 0.50 + balancetarif 0.42 øre" />
         <NumberField label="Extra producer tariff" bind:value={s.tariffs.exportExtraTariff} unit="DKK/kWh" step={0.01} hint="Not adopted; use to test a future tariff" />
-        <NumberField label="Producer subscriptions" bind:value={s.tariffs.exportYearlyFees} unit="DKK/yr" step={10} hint="N1 production subscription ~161 kr/yr plus any supplier fee" />
+        <NumberField label="Producer subscriptions" bind:value={s.tariffs.exportYearlyFees} unit="DKK/yr" step={10} hint="Estimate: grid production subscription plus any supplier fee" />
       </div>
       <p class="note">Private households sell without VAT. Exports are curtailed in hours where the price after fees is negative.</p>
     </details>

@@ -99,6 +99,28 @@ describe.skipIf(!hasData)('calibration on bundled data', () => {
         }
       }
     }
+    // Tariff comparison on the latest period: 2026 tariffs (old app defaults) vs 2027 + Tarifmodel 3.5 variants
+    if (latest) {
+      const spot = load(latest.file);
+      const t = s.tariffs;
+      const old2026 = { ...t, winter: { low: 0.0615, high: 0.1846, peak: 0.5539 }, summer: { low: 0.0615, high: 0.0923, peak: 0.24 }, energinet: 0.115, electricityTaxNowYears: 2, exportGridTariff: 0.0103, nextModel: { ...t.nextModel!, enabled: false } };
+      const variants: [string, typeof t][] = [
+        ['2026 tariffs (old)', old2026],
+        ['2027 + model 3.0 kept', { ...t, nextModel: { ...t.nextModel!, enabled: false } }],
+        ['2027 + model 3.5 (default)', t],
+        ['2027 + strong 3.5', { ...t, nextModel: { ...t.nextModel!, enabled: true, winterLowFactor: 1.5, winterPeakFactor: 0.7 } }],
+      ];
+      lines.push(`--- tariff comparison, ${latest.label ?? latest.year}`);
+      for (const [name, tariffs] of variants) {
+        const base = { consumption: sampleConsumption(s.consumptionAnnualKWh), ev: s.ev, pvPerKWp: pvEntry ? load(pvEntry.file) : samplePvPerKWp(s.pvAnnualYield), spot, tariffs, pv: s.pv, battery: s.battery, investment: s.investment };
+        for (const sc of techScenarios(base)) {
+          const cf = sc.r.cashflows;
+          lines.push(`${name} | ${sc.label} | y1 ${Math.round(cf[1].savings)} y2 ${Math.round(cf[2].savings)} y3 ${Math.round(cf[3].savings)} | NPV ${Math.round(sc.r.npv)} | payback ${sc.r.simplePaybackYears?.toFixed(1) ?? '-'}`);
+        }
+        const diy = batterySizeScenarios({ ...base, investment: { ...s.investment, batteryCostPerKWh: 1600 } }, [10, 15, 20, 30]);
+        lines.push(`${name} | DIY 1600 kr/kWh with solar: ` + diy.map((r) => `${r.capacityKWh} kWh NPV ${Math.round(r.withSolar.r.npv)}`).join(', ') + ' | alone: ' + diy.map((r) => `${r.capacityKWh} kWh NPV ${Math.round(r.batteryOnly.r.npv)}`).join(', '));
+      }
+    }
     console.log(lines.join('\n'));
   });
 });

@@ -95,7 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-const STORAGE_KEY = 'energy-utilisation:settings:v4';
+const STORAGE_KEY = 'energy-utilisation:settings:v5';
 
 function load(): Settings {
   const fresh = structuredClone(DEFAULT_SETTINGS);
@@ -106,7 +106,7 @@ function load(): Settings {
     return {
       ...fresh,
       ...saved,
-      tariffs: { ...fresh.tariffs, ...saved.tariffs, winter: { ...fresh.tariffs.winter, ...saved.tariffs?.winter }, summer: { ...fresh.tariffs.summer, ...saved.tariffs?.summer } },
+      tariffs: { ...fresh.tariffs, ...saved.tariffs, winter: { ...fresh.tariffs.winter, ...saved.tariffs?.winter }, summer: { ...fresh.tariffs.summer, ...saved.tariffs?.summer }, nextModel: { ...fresh.tariffs.nextModel!, ...saved.tariffs?.nextModel } },
       pv: { ...fresh.pv, ...saved.pv },
       ev: { ...fresh.ev, ...saved.ev },
       battery: { ...fresh.battery, ...saved.battery },

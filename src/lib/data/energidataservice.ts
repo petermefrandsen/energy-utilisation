@@ -70,6 +70,54 @@ export async function fetchSpotYears(
   return out;
 }
 
+/**
+ * The latest 12 months of prices up to `endMs`, placed on the calendar hours of a 365-day year
+ * (Danish winter time), so the most recent winter and summer can be modelled together.
+ */
+export async function fetchSpotLast12Months(
+  areas: PriceArea[],
+  endMs: number = Date.now(),
+  fetchFn: typeof fetch = fetch,
+): Promise<Map<string, { values: number[]; from: string; to: string }>> {
+  const day = 86_400_000;
+  const end = new Date(Math.floor(endMs / day) * day);
+  const start = new Date(end.getTime() - 365 * day);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const recs: Rec[] = [];
+  if (iso(start) < DAY_AHEAD_START) {
+    recs.push(...(await fetchDataset('Elspotprices', areas, iso(start), iso(end) < DAY_AHEAD_START ? iso(end) : DAY_AHEAD_START, fetchFn)));
+  }
+  if (iso(end) > DAY_AHEAD_START) {
+    recs.push(...(await fetchDataset('DayAheadPrices', areas, iso(start) > DAY_AHEAD_START ? iso(start) : DAY_AHEAD_START, iso(end), fetchFn)));
+  }
+  const out = new Map<string, { values: number[]; from: string; to: string }>();
+  for (const area of areas) {
+    const sums = new Float64Array(HOURS);
+    const counts = new Uint16Array(HOURS);
+    for (const r of recs) {
+      if (r.area !== area || r.dkkPerMWh === null) continue;
+      const cet = new Date(Date.parse(r.utc.endsWith('Z') ? r.utc : `${r.utc}Z`) + 3600_000);
+      const m = cet.getUTCMonth();
+      const dd = cet.getUTCDate();
+      if (m === 1 && dd === 29) continue;
+      const h = (DAYS_BEFORE_MONTH[m] + dd - 1) * 24 + cet.getUTCHours();
+      sums[h] += r.dkkPerMWh / 1000;
+      counts[h]++;
+    }
+    if (counts.filter((c) => c > 0).length < 24 * 300) continue;
+    const values: number[] = new Array(HOURS);
+    let last = 0;
+    for (let h = 0; h < HOURS; h++) {
+      if (counts[h] > 0) last = sums[h] / counts[h];
+      values[h] = last;
+    }
+    out.set(area, { values, from: iso(start), to: iso(new Date(end.getTime() - day)) });
+  }
+  return out;
+}
+
+const DAYS_BEFORE_MONTH = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+
 /** One area and calendar year; see fetchSpotYears. */
 export async function fetchSpotYear(area: PriceArea, year: number, fetchFn: typeof fetch = fetch): Promise<number[]> {
   const v = (await fetchSpotYears([area], year, year, fetchFn)).get(`${area}-${year}`);

@@ -9,18 +9,18 @@ export interface Scenario {
 
 const withTariffs = (inputs: Inputs, patch: Partial<GridTariffs>): Inputs => ({ ...inputs, tariffs: { ...inputs.tariffs, ...patch } });
 
-/** Same technology, different technology mixes. */
+/** Same sizes and prices, different technology mixes and battery strategies. */
 export function techScenarios(inputs: Inputs): Scenario[] {
-  const v = (label: string, description: string, pv: boolean, bat: boolean, arbitrage = inputs.battery.gridArbitrage): Scenario => ({
+  const v = (label: string, description: string, pv: boolean, bat: boolean, arbitrage: boolean): Scenario => ({
     label,
     description,
     r: analyse({ ...inputs, pv: { ...inputs.pv, enabled: pv }, battery: { ...inputs.battery, enabled: bat, gridArbitrage: arbitrage } }),
   });
   return [
-    v('Solar only', 'Solar panels, no battery', true, false),
-    // Without solar a battery can only earn money by charging in cheap hours
-    v('Battery only', 'Battery, no solar panels; charges from the grid in cheap hours', false, true, true),
-    v('Solar + battery', 'Both', true, true),
+    v('Solar only', 'Solar panels, no battery', true, false, false),
+    // Without solar a battery can only save money by charging in cheap hours for the house's expensive hours
+    v('Battery only', 'No solar; charges in cheap hours, covers the house in expensive hours', false, true, true),
+    v('Solar + battery', 'Both; battery stores solar surplus for the house', true, true, inputs.battery.gridArbitrage),
   ];
 }
 

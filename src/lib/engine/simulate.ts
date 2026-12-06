@@ -98,6 +98,7 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
     }
 
     // Curtail export when it would cost money (negative prices) or exceeds the grid connection
+    // The battery only serves the house; it never sells to the grid
     const exported = exportPrices[i] > 0 ? Math.min(surplus, tariffs.gridConnectionKW) : 0;
     const imported = deficit + gridCharge;
     if (imported > tariffs.gridConnectionKW + 1e-9) hoursAtGridLimit++;

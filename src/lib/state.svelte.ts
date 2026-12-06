@@ -25,7 +25,7 @@ export interface UploadedSeries {
 
 export interface DataManifest {
   generated: string;
-  spot: { area: 'DK1' | 'DK2'; year: number; file: string; mean: number }[];
+  spot: { area: 'DK1' | 'DK2'; year: number; file: string; mean: number; label?: string; period?: string }[];
   pv: { site: string; lat: number; lon: number; year: number; angle: number; aspect: number; file: string; annual: number }[];
 }
 
@@ -95,7 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-const STORAGE_KEY = 'energy-utilisation:settings:v3';
+const STORAGE_KEY = 'energy-utilisation:settings:v4';
 
 function load(): Settings {
   const fresh = structuredClone(DEFAULT_SETTINGS);
@@ -184,7 +184,7 @@ class AppState {
   spotSourceLabel = $derived.by(() => {
     if (this.uploads.spot) return this.uploads.spot.fileName;
     const w = this.spotFileWanted;
-    if (w && this.files[w.file]) return `Energi Data Service, ${w.area} ${w.year}`;
+    if (w && this.files[w.file]) return `Energi Data Service, ${w.area} ${w.label ?? w.year}${w.period ? ` (${w.period})` : ''}`;
     return 'Synthetic prices';
   });
 

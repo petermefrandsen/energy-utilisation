@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Scenario } from '../engine';
-  import { fmtDkk, fmtNum } from '../format';
+  import { fmtInt, fmtNum } from '../format';
 
-  let { rows }: { rows: { year: number; rows: Scenario[] }[] } = $props();
+  let { rows }: { rows: { year: number; label: string; rows: Scenario[] }[] } = $props();
   let labels = $derived(rows[0]?.rows.map((r) => r.label) ?? []);
 </script>
 
@@ -10,27 +10,26 @@
   <table>
     <thead>
       <tr>
-        <th rowspan="2">Price year</th>
-        {#each labels as l (l)}<th colspan="3" class="group">{l}</th>{/each}
-      </tr>
-      <tr>
-        {#each labels as l (l)}<th>Savings yr 1</th><th>NPV</th><th>Payback</th>{/each}
+        <th>Prices from</th>
+        {#each labels as l (l)}<th>{l}</th>{/each}
       </tr>
     </thead>
     <tbody>
-      {#each rows as y (y.year)}
+      {#each rows as y (y.label)}
         <tr>
-          <th>{y.year}</th>
+          <th>{y.label}</th>
           {#each y.rows as sc (sc.label)}
-            <td>{fmtDkk(sc.r.yearOneSavings)}</td>
-            <td class:neg={sc.r.npv < 0}>{fmtDkk(sc.r.npv)}</td>
-            <td>{sc.r.simplePaybackYears === null ? '–' : `${fmtNum(sc.r.simplePaybackYears)} yr`}</td>
+            <td>
+              <span class:neg={sc.r.npv < 0}>{fmtInt(sc.r.npv)} kr.</span>
+              <small>{fmtInt(sc.r.yearOneSavings)} kr./yr · {sc.r.simplePaybackYears === null ? 'no payback' : `${fmtNum(sc.r.simplePaybackYears)} yr`}</small>
+            </td>
           {/each}
         </tr>
       {/each}
     </tbody>
   </table>
 </div>
+<p class="legend">Each cell: NPV, then year-1 savings and payback.</p>
 
 <style>
   .scroll {
@@ -48,21 +47,28 @@
     text-align: right;
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
+    vertical-align: top;
   }
-  tbody th,
-  thead tr:first-child th:first-child {
+  th:first-child {
     text-align: left;
+    white-space: normal;
+    max-width: 180px;
   }
   thead th {
     color: var(--text-secondary);
     font-weight: 500;
   }
-  th.group {
-    text-align: center;
-    color: var(--text-primary);
-    border-bottom: 1px solid var(--border);
+  small {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 11px;
   }
-  td.neg {
+  .neg {
     color: var(--critical);
+  }
+  .legend {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-secondary);
   }
 </style>

@@ -5,6 +5,7 @@ import {
   samplePvPerKWp,
   sampleSpot,
   scaleToTotal,
+  splitEvCharging,
   HOURS_PER_YEAR,
   type BatteryConfig,
   type EvConfig,
@@ -32,6 +33,8 @@ export interface Settings {
   consumptionAnnualKWh: number;
   /** When an upload is used, rescale it to consumptionAnnualKWh */
   scaleUploadedConsumption: boolean;
+  /** Uploaded meter data already contains car charging: remove it so the EV model can reschedule it */
+  uploadIncludesEv: boolean;
   pvAnnualYield: number;
   /** Panel orientation used to pick PVGIS data */
   pvAngle: number;
@@ -51,6 +54,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   consumptionAnnualKWh: 4200,
   scaleUploadedConsumption: false,
+  uploadIncludesEv: true,
   pvAnnualYield: 950,
   pvAngle: 12,
   pvAspect: 76,
@@ -60,10 +64,10 @@ export const DEFAULT_SETTINGS: Settings = {
   ev: {
     enabled: true,
     annualKm: 40150,
-    kWhPer100Km: 14,
+    kWhPer100Km: 16.8,
     chargerKW: 11,
     arriveHour: 16,
-    departHour: 8,
+    departHour: 7,
     smartCharging: true,
     solarAware: true,
     homeWeekends: true,
@@ -86,7 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-const STORAGE_KEY = 'energy-utilisation:settings:v2';
+const STORAGE_KEY = 'energy-utilisation:settings:v3';
 
 function load(): Settings {
   const fresh = structuredClone(DEFAULT_SETTINGS);
@@ -190,11 +194,15 @@ class AppState {
     this.uploads = { consumption: null, pv: null, spot: null };
   }
 
+  /** Car charging found in the uploaded meter data (hours above 2.5 kWh) */
+  uploadEvSplit = $derived(this.uploads.consumption ? splitEvCharging(this.uploads.consumption.series) : null);
+
   baseConsumption = $derived.by(() => {
     const s = this.settings;
     const up = this.uploads.consumption;
     if (!up) return sampleConsumption(s.consumptionAnnualKWh);
-    return s.scaleUploadedConsumption ? scaleToTotal(up.series, s.consumptionAnnualKWh) : up.series;
+    const series = s.uploadIncludesEv && this.uploadEvSplit ? this.uploadEvSplit.house : up.series;
+    return s.scaleUploadedConsumption ? scaleToTotal(series, s.consumptionAnnualKWh) : series;
   });
 
   baseWithExtras = $derived.by(() => {

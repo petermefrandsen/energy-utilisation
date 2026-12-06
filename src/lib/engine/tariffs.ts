@@ -35,17 +35,17 @@ export function exportPrice(t: GridTariffs, spot: number, year: number, escalati
 }
 
 /**
- * 2026 defaults for DK1 / N1, excl. VAT (DKK/kWh). Edit to match your own grid company.
- * - N1 C-customer tariffs 2026 (incl. VAT: low 11, high 33/16, peak 99/43 øre) divided by 1.25.
+ * 2026 defaults for DK1 / Dinel (grid area 233), excl. VAT (DKK/kWh). Edit to match your own grid company.
+ * - Dinel C-customer tariffs 2026 (incl. VAT: low 7.69, high 23.08/11.54, peak 69.24/30.00 øre) divided by 1.25.
  * - Energinet 2026: systemtarif 7.2 øre + nettarif 4.3 øre.
  * - Supplier: OK El Højt Forbrug, spot + 0 øre up to 15,000 kWh/yr.
  * - Elafgift is reduced to the EU minimum (0.8 øre) in 2026–2027 and assumed back at the 2025 level (72.7 øre) from 2028.
  * - Export: spot minus supplier fee, minus Energinet indfødningstarif 0.50 øre + balancetarif 0.53 øre.
- *   Yearly producer fees: N1 production subscription ~161 kr.
+ * - Grid connection: 3 × 25 A ≈ 17.3 kW.
  */
 export const DEFAULT_TARIFFS: GridTariffs = {
-  winter: { low: 0.088, high: 0.264, peak: 0.792 },
-  summer: { low: 0.088, high: 0.128, peak: 0.344 },
+  winter: { low: 0.0615, high: 0.1846, peak: 0.5539 },
+  summer: { low: 0.0615, high: 0.0923, peak: 0.24 },
   energinet: 0.115,
   supplierMarkup: 0, // OK El Højt Forbrug: 0 øre markup up to 15,000 kWh/yr (subscription is a fixed cost)
   electricityTaxNow: 0.008,

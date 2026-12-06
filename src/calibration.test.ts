@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analyse, sampleConsumption, samplePvPerKWp, sampleSpot, techScenarios } from './lib/engine';
+import { analyse, batterySizeScenarios, sampleConsumption, samplePvPerKWp, sampleSpot, techScenarios } from './lib/engine';
 import { DEFAULT_SETTINGS } from './lib/state.svelte';
 
 const dir = new URL('../public/data/', import.meta.url);
@@ -81,6 +81,22 @@ describe.skipIf(!hasData)('calibration on bundled data', () => {
         lines.push(
           [entry.year, sc.label, (entry.mean as number).toFixed(3), Math.round(sc.r.yearOneSavings), Math.round(sc.r.npv), sc.r.simplePaybackYears?.toFixed(1) ?? '-', sc.r.irr === null ? '-' : (sc.r.irr * 100).toFixed(1) + '%'].join(' | '),
         );
+      }
+    }
+    // Battery size sweep on the default (latest) price period, at two battery prices
+    const latest = manifest.spot.filter((x: { area: string }) => x.area === s.spotArea).sort((a: { year: number }, b: { year: number }) => b.year - a.year)[0];
+    if (latest) {
+      const spot = load(latest.file);
+      for (const price of [4000, 3000]) {
+        lines.push(`--- battery sizes, ${latest.label ?? latest.year}, ${price} kr/kWh`);
+        const base = { consumption: sampleConsumption(s.consumptionAnnualKWh), ev: s.ev, pvPerKWp: pvEntry ? load(pvEntry.file) : samplePvPerKWp(s.pvAnnualYield), spot, tariffs: s.tariffs, pv: s.pv, battery: s.battery, investment: { ...s.investment, batteryCostPerKWh: price } };
+        for (const r of batterySizeScenarios(base)) {
+          const w = r.withSolar.r;
+          const discharge = w.energy.batteryThroughput;
+          lines.push(
+            [`${r.capacityKWh} kWh`, `alone: yr1 ${Math.round(r.batteryOnly.r.yearOneSavings)} NPV ${Math.round(r.batteryOnly.r.npv)}`, `with solar: yr1 ${Math.round(w.yearOneSavings)} NPV ${Math.round(w.npv)} payback ${w.simplePaybackYears?.toFixed(1)} selfsuff ${(w.selfSufficiencyRatio * 100).toFixed(0)}% discharge ${Math.round(discharge)} toCars ${Math.round(w.ev?.fromBatteryKWh ?? 0)} curtailed ${Math.round(w.energy.curtailed)} export ${Math.round(w.energy.gridExport)}`].join(' | '),
+          );
+        }
       }
     }
     console.log(lines.join('\n'));

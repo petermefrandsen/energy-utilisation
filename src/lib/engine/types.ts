@@ -169,6 +169,8 @@ export interface EvSummary {
   limitedHours: number;
   /** kWh of charging covered directly by solar surplus (scenario) */
   fromSolarKWh: number;
+  /** kWh of charging covered by the home battery (share of battery discharge in hours the cars charge) */
+  fromBatteryKWh: number;
 }
 
 export interface Result {

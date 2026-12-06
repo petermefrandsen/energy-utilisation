@@ -57,3 +57,21 @@ export function policyScenarios(inputs: Inputs): Scenario[] {
     },
   ];
 }
+
+export interface SizeRow {
+  capacityKWh: number;
+  batteryOnly: Scenario;
+  withSolar: Scenario;
+}
+
+/** Battery sizes with and without solar; price per kWh and power as set (power at least capacity / 3). */
+export function batterySizeScenarios(inputs: Inputs, sizes = [5, 10, 15, 20, 30]): SizeRow[] {
+  return sizes.map((capacityKWh) => {
+    const battery = { ...inputs.battery, enabled: true, capacityKWh, powerKW: Math.max(inputs.battery.powerKW, capacityKWh / 3) };
+    return {
+      capacityKWh,
+      batteryOnly: { label: `${capacityKWh} kWh`, description: 'Battery only', r: analyse({ ...inputs, pv: { ...inputs.pv, enabled: false }, battery: { ...battery, gridArbitrage: true } }) },
+      withSolar: { label: `${capacityKWh} kWh`, description: 'With solar', r: analyse({ ...inputs, pv: { ...inputs.pv, enabled: true }, battery }) },
+    };
+  });
+}

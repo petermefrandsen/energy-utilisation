@@ -4,9 +4,9 @@ import { evLoadSeries } from './ev';
 import type { CashflowRow, EvSummary, Inputs, MonthlyRow, Result } from './types';
 
 /** Add EV charging to the loads: scheduled without solar for the baseline, with solar for the scenario. */
-function withEv(raw: Inputs): { inputs: Inputs; ev: EvSummary | null } {
+function withEv(raw: Inputs): { inputs: Inputs; ev: EvSummary | null; evSeries: Float64Array | null } {
   const ev = raw.ev;
-  if (!ev || !ev.enabled || ev.annualKm <= 0) return { inputs: raw, ev: null };
+  if (!ev || !ev.enabled || ev.annualKm <= 0) return { inputs: raw, ev: null, evSeries: null };
   const house = raw.consumption;
   const n = house.length;
   const base = evLoadSeries(ev, house, raw.tariffs, raw.spot);
@@ -27,7 +27,8 @@ function withEv(raw: Inputs): { inputs: Inputs; ev: EvSummary | null } {
   }
   return {
     inputs: { ...raw, consumption, baselineConsumption },
-    ev: { annualKWh: scen.annualKWh, unmetKWh: scen.unmetKWh, limitedHours: scen.limitedHours, fromSolarKWh: fromSolar },
+    ev: { annualKWh: scen.annualKWh, unmetKWh: scen.unmetKWh, limitedHours: scen.limitedHours, fromSolarKWh: fromSolar, fromBatteryKWh: 0 },
+    evSeries: scen.series,
   };
 }
 
@@ -78,7 +79,7 @@ export function paybackYear(cumulative: number[]): number | null {
 }
 
 export function analyse(raw: Inputs): Result {
-  const { inputs, ev } = withEv(raw);
+  const { inputs, ev, evSeries } = withEv(raw);
   const { investment } = inputs;
   const baselineLoad = inputs.baselineConsumption ?? inputs.consumption;
   const years = Math.max(1, Math.round(investment.lifetimeYears));
@@ -86,6 +87,14 @@ export function analyse(raw: Inputs): Result {
 
   const first = simulateYear(inputs, 1);
   const f = first.flows;
+  if (ev && evSeries) {
+    let fromBattery = 0;
+    for (let i = 0; i < evSeries.length; i++) {
+      const load = inputs.consumption[i];
+      if (evSeries[i] > 0 && load > 0) fromBattery += f.batteryDischarge[i] * (evSeries[i] / load);
+    }
+    ev.fromBatteryKWh = fromBattery;
+  }
 
   const monthly: MonthlyRow[] = MONTH_LABELS.map((_, m) => ({
     month: m,

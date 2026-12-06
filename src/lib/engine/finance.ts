@@ -1,6 +1,35 @@
 import { MONTH_LABELS, hourInfo } from './calendar';
 import { simulateYear } from './simulate';
-import type { CashflowRow, Inputs, MonthlyRow, Result } from './types';
+import { evLoadSeries } from './ev';
+import type { CashflowRow, EvSummary, Inputs, MonthlyRow, Result } from './types';
+
+/** Add EV charging to the loads: scheduled without solar for the baseline, with solar for the scenario. */
+function withEv(raw: Inputs): { inputs: Inputs; ev: EvSummary | null } {
+  const ev = raw.ev;
+  if (!ev || !ev.enabled || ev.annualKm <= 0) return { inputs: raw, ev: null };
+  const house = raw.consumption;
+  const n = house.length;
+  const base = evLoadSeries(ev, house, raw.tariffs, raw.spot);
+  let scen = base;
+  let pvProd: Float64Array | null = null;
+  if (raw.pv.enabled && raw.pv.kWp > 0) {
+    pvProd = new Float64Array(n);
+    for (let i = 0; i < n; i++) pvProd[i] = raw.pvPerKWp[i] * raw.pv.kWp;
+    if (ev.solarAware && ev.smartCharging) scen = evLoadSeries(ev, house, raw.tariffs, raw.spot, pvProd);
+  }
+  const baselineConsumption = new Float64Array(n);
+  const consumption = new Float64Array(n);
+  let fromSolar = 0;
+  for (let i = 0; i < n; i++) {
+    baselineConsumption[i] = house[i] + base.series[i];
+    consumption[i] = house[i] + scen.series[i];
+    if (pvProd) fromSolar += Math.min(scen.series[i], Math.max(0, pvProd[i] - house[i]));
+  }
+  return {
+    inputs: { ...raw, consumption, baselineConsumption },
+    ev: { annualKWh: scen.annualKWh, unmetKWh: scen.unmetKWh, limitedHours: scen.limitedHours, fromSolarKWh: fromSolar },
+  };
+}
 
 const sum = (a: ArrayLike<number>) => {
   let s = 0;
@@ -48,8 +77,10 @@ export function paybackYear(cumulative: number[]): number | null {
   return null;
 }
 
-export function analyse(inputs: Inputs): Result {
+export function analyse(raw: Inputs): Result {
+  const { inputs, ev } = withEv(raw);
   const { investment } = inputs;
+  const baselineLoad = inputs.baselineConsumption ?? inputs.consumption;
   const years = Math.max(1, Math.round(investment.lifetimeYears));
   const capexValue = capex(inputs);
 
@@ -71,7 +102,7 @@ export function analyse(inputs: Inputs): Result {
     row.pvProduction += f.pvProduction[i];
     row.gridImport += f.gridImport[i];
     row.gridExport += f.gridExport[i];
-    row.baselineCost += inputs.consumption[i] * first.importPrices[i];
+    row.baselineCost += baselineLoad[i] * first.importPrices[i];
     row.scenarioCost += f.gridImport[i] * first.importPrices[i] - f.gridExport[i] * first.exportPrices[i];
   }
 
@@ -105,6 +136,7 @@ export function analyse(inputs: Inputs): Result {
   const curtailedKWh = curtailed(f.pvProduction, f.selfConsumed, f.gridExport);
 
   return {
+    ev,
     energy: {
       consumption,
       pvProduction,

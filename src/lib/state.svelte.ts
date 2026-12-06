@@ -6,7 +6,6 @@ import {
   sampleSpot,
   scaleToTotal,
   HOURS_PER_YEAR,
-  evLoadSeries,
   type BatteryConfig,
   type EvConfig,
   type ExtraLoad,
@@ -50,25 +49,36 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  consumptionAnnualKWh: 4000,
+  consumptionAnnualKWh: 4200,
   scaleUploadedConsumption: false,
   pvAnnualYield: 950,
-  pvAngle: 30,
-  pvAspect: 0,
+  pvAngle: 12,
+  pvAspect: 76,
   pvEastWest: false,
   spotMean: 0.6,
   spotArea: 'DK1',
-  ev: { enabled: true, annualKm: 15000, kWhPer100Km: 18, chargerKW: 11, arriveHour: 17, departHour: 7, smartCharging: true },
+  ev: {
+    enabled: true,
+    annualKm: 40150,
+    kWhPer100Km: 14,
+    chargerKW: 11,
+    arriveHour: 16,
+    departHour: 8,
+    smartCharging: true,
+    solarAware: true,
+    homeWeekends: true,
+    chargingEfficiency: 0.9,
+  },
   extraLoads: [],
   tariffs: DEFAULT_TARIFFS,
-  pv: { enabled: true, kWp: 6, degradation: 0.005 },
-  battery: { enabled: true, capacityKWh: 10, powerKW: 5, roundTripEfficiency: 0.9, gridArbitrage: false },
+  pv: { enabled: true, kWp: 13.5, degradation: 0.005 },
+  battery: { enabled: true, capacityKWh: 9.2, powerKW: 10, roundTripEfficiency: 0.9, gridArbitrage: false },
   investment: {
-    pvCostPerKWp: 8000,
-    batteryCostPerKWh: 4500,
+    pvCostPerKWp: 6500,
+    batteryCostPerKWh: 4000,
     fixedInstallCost: 10000,
     yearlyOandM: 500,
-    inverterReplacementCost: 12000,
+    inverterReplacementCost: 15000,
     inverterReplacementYear: 13,
     lifetimeYears: 25,
     discountRate: 0.04,
@@ -76,7 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
 };
 
-const STORAGE_KEY = 'energy-utilisation:settings:v1';
+const STORAGE_KEY = 'energy-utilisation:settings:v2';
 
 function load(): Settings {
   const fresh = structuredClone(DEFAULT_SETTINGS);
@@ -197,12 +207,7 @@ class AppState {
     return total;
   });
 
-  consumption = $derived.by(() => {
-    const total = new Float64Array(this.baseWithExtras);
-    const ev = this.ev.series;
-    for (let i = 0; i < HOURS_PER_YEAR; i++) total[i] += ev[i];
-    return total;
-  });
+
 
   pvPerKWp = $derived.by(() => {
     if (this.uploads.pv) return this.uploads.pv.series;
@@ -226,10 +231,11 @@ class AppState {
     return sampleSpot(this.settings.spotMean);
   });
 
-  ev = $derived(evLoadSeries($state.snapshot(this.settings.ev), this.baseWithExtras, $state.snapshot(this.settings.tariffs), this.spot));
+
 
   inputs = $derived.by<Inputs>(() => ({
-    consumption: this.consumption,
+    consumption: this.baseWithExtras,
+    ev: $state.snapshot(this.settings.ev),
     pvPerKWp: this.pvPerKWp,
     spot: this.spot,
     tariffs: $state.snapshot(this.settings.tariffs),

@@ -1,31 +1,37 @@
 <script lang="ts">
-  import type { EvConfig, GridTariffs } from '../engine';
-  import type { EvLoad } from '../engine/ev';
+  import type { EvConfig, EvSummary, GridTariffs } from '../engine';
   import { fmtKWh } from '../format';
   import NumberField from './NumberField.svelte';
 
-  let { ev = $bindable(), tariffs = $bindable(), load }: { ev: EvConfig; tariffs: GridTariffs; load: EvLoad } = $props();
+  let { ev = $bindable(), tariffs = $bindable(), load }: { ev: EvConfig; tariffs: GridTariffs; load: EvSummary | null } = $props();
 </script>
 
 <div class="ev">
   <div class="head">
-    <label class="toggle"><input type="checkbox" bind:checked={ev.enabled} /> Electric car</label>
-    {#if ev.enabled}<span class="badge">{fmtKWh(load.annualKWh)}/yr</span>{/if}
+    <label class="toggle"><input type="checkbox" bind:checked={ev.enabled} /> Electric cars</label>
+    {#if ev.enabled && load}<span class="badge">{fmtKWh(load.annualKWh)}/yr</span>{/if}
   </div>
   {#if ev.enabled}
     <div class="grid">
-      <NumberField label="Driving" bind:value={ev.annualKm} unit="km/yr" step={1000} min={0} />
+      <NumberField label="Driving, all cars" bind:value={ev.annualKm} unit="km/yr" step={1000} min={0} />
       <NumberField label="Consumption" bind:value={ev.kWhPer100Km} unit="kWh/100 km" step={1} min={0} />
       <NumberField label="Charger power" bind:value={ev.chargerKW} unit="kW" step={0.1} min={0} hint="3.7 kW (1-phase 16 A), 11 kW (3-phase 16 A)" />
       <NumberField label="Grid connection" bind:value={tariffs.gridConnectionKW} unit="kW" step={0.1} min={1} hint="3×25 A ≈ 17.3 kW, 3×35 A ≈ 24.2 kW, 3×63 A ≈ 43.6 kW" />
-      <NumberField label="Plugged in from" bind:value={ev.arriveHour} unit=":00" step={1} min={0} max={23} />
+      <NumberField label="Charging efficiency" bind:value={ev.chargingEfficiency} unit="%" step={1} factor={100} />
+      <span></span>
+      <NumberField label="Plugged in from" bind:value={ev.arriveHour} unit=":00" step={1} min={0} max={23} hint="Same hour as 'Ready by' means the car is always plugged in" />
       <NumberField label="Ready by" bind:value={ev.departHour} unit=":00" step={1} min={0} max={23} />
     </div>
+    <label class="check"><input type="checkbox" bind:checked={ev.homeWeekends} /> Plugged in all day on weekends</label>
     <label class="check"><input type="checkbox" bind:checked={ev.smartCharging} /> Smart charging in the cheapest hours</label>
+    {#if ev.smartCharging}
+      <label class="check"><input type="checkbox" bind:checked={ev.solarAware} /> Prefer solar surplus (solar-optimised charging)</label>
+    {/if}
     <p class="note">
       Charging power is capped by the charger and by the grid connection minus the house load in each hour.
-      {#if load.limitedHours > 0}The grid connection limited charging in {load.limitedHours} hours.{/if}
-      {#if load.unmetKWh > 0.5}<strong>{fmtKWh(load.unmetKWh)} could not be charged in time.</strong>{/if}
+      {#if load && load.fromSolarKWh > 0}{fmtKWh(load.fromSolarKWh)} of charging comes straight from solar surplus.{/if}
+      {#if load && load.limitedHours > 0}The grid connection limited charging in {load.limitedHours} hours.{/if}
+      {#if load && load.unmetKWh > 0.5}<strong>{fmtKWh(load.unmetKWh)} could not be charged in time.</strong>{/if}
     </p>
   {/if}
 </div>

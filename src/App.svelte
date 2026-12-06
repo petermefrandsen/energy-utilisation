@@ -50,13 +50,13 @@
     }
   }
 
-  const azimuths = [
-    { v: -90, l: 'East' },
-    { v: -45, l: 'South-east' },
-    { v: 0, l: 'South' },
-    { v: 45, l: 'South-west' },
-    { v: 90, l: 'West' },
-  ];
+  /** PVGIS azimuth (0 = south, 90 = west) to a compass label */
+  function facing(aspect: number): string {
+    const names: Record<number, string> = { [-90]: 'East', [-45]: 'South-east', 0: 'South', 45: 'South-west', 90: 'West' };
+    return names[aspect] ?? `${aspect > 0 ? 'West' : 'East'}-ish (${(aspect + 180 + 360) % 360}° compass)`;
+  }
+  let tilts = $derived([...new Set((app.manifest?.pv ?? []).map((e) => e.angle))].sort((a, b) => a - b));
+  let aspects = $derived([...new Set((app.manifest?.pv ?? []).map((e) => e.aspect))].sort((a, b) => a - b));
 
   let showTable = $state(false);
 
@@ -95,7 +95,7 @@
       </SeriesSource>
       <SeriesSource
         title="Solar production"
-        description="Hourly kWh per installed kWp. Defaults to PVGIS satellite data for Odder; upload inverter logs (divided by kWp) to override."
+        description="Hourly kWh per installed kWp. Defaults to PVGIS satellite data for Odder, including the house's west-facing 12° roof (256° compass). Upload inverter logs (divided by kWp) to override."
         aggregation="sum"
         bind:upload={app.uploads.pv}
         current={app.pvPerKWp}
@@ -107,13 +107,13 @@
             <label class="select">
               <span>Tilt</span>
               <select bind:value={s.pvAngle}>
-                {#each [15, 30, 45] as a (a)}<option value={a}>{a}°</option>{/each}
+                {#each tilts.length ? tilts : [12, 15, 30, 45] as a (a)}<option value={a}>{a}°</option>{/each}
               </select>
             </label>
             <label class="select">
               <span>Facing</span>
               <select bind:value={s.pvAspect} disabled={s.pvEastWest}>
-                {#each azimuths as a (a.v)}<option value={a.v}>{a.l}</option>{/each}
+                {#each aspects.length ? aspects : [-90, -45, 0, 45, 76, 90] as a (a)}<option value={a}>{facing(a)}</option>{/each}
               </select>
             </label>
           </div>
@@ -151,7 +151,7 @@
           <NumberField label="Average spot price (synthetic)" bind:value={s.spotMean} unit="DKK/kWh" step={0.05} min={0} />
         {/if}
       </SeriesSource>
-      <EvCard bind:ev={s.ev} bind:tariffs={s.tariffs} load={app.ev} />
+      <EvCard bind:ev={s.ev} bind:tariffs={s.tariffs} load={result.ev} />
       <ExtraLoads bind:loads={s.extraLoads} />
     </div>
 
@@ -299,7 +299,7 @@
         <dt>Grid export</dt><dd>{fmtKWh(result.energy.gridExport)}</dd>
         <dt>Battery discharge</dt><dd>{fmtKWh(result.energy.batteryThroughput)}</dd>
         <dt>Curtailed (negative prices or grid limit)</dt><dd>{fmtKWh(result.energy.curtailed)}</dd>
-        <dt>Electric car charging</dt><dd>{fmtKWh(app.ev.annualKWh)}</dd>
+        <dt>Electric car charging</dt><dd>{fmtKWh(result.ev?.annualKWh ?? 0)}</dd>
         <dt>Peak grid import</dt><dd>{fmtNum(result.energy.peakImportKW)} kW of {fmtNum(s.tariffs.gridConnectionKW)} kW</dd>
         <dt>Hours over grid connection</dt><dd>{result.energy.hoursAtGridLimit}</dd>
       </dl>

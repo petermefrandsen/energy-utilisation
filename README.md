@@ -21,7 +21,7 @@ Svelte 5 + TypeScript + Vite, deployed to GitHub Pages.
 | Electric car | 15,000 km/yr, smart charging 17–07, limited by charger and grid connection | Edit in the app |
 | Solar | PVGIS hourly data for Odder (tilt 15/30/45°, E–W orientations), fetched at build time | Upload CSV of kWh per kWp |
 | Spot prices | DK1/DK2 last full year from Energi Data Service, fetched at build time | Fetch any year live in the app, or upload CSV |
-| Tariffs | N1 2026, Energinet 2026, elafgift 0.8 øre 2026–27 then 72.7 øre | Edit in the app |
+| Tariffs | Dinel 2026 (grid area 233), Energinet 2026, elafgift 0.8 øre 2026–27 then 72.7 øre | Edit in the app |
 
 If the build-time download fails, the app falls back to synthetic profiles.
 

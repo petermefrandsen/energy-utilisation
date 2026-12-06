@@ -12,6 +12,7 @@
   import CashflowChart from './lib/components/CashflowChart.svelte';
   import EvCard from './lib/components/EvCard.svelte';
   import ScenarioTable from './lib/components/ScenarioTable.svelte';
+  import YearTable from './lib/components/YearTable.svelte';
 
   const s = app.settings;
 
@@ -20,11 +21,14 @@
   // Scenario tables run many simulations, so recompute them shortly after inputs settle
   let techRows = $state<Scenario[]>([]);
   let policyRows = $state<Scenario[]>([]);
+  let yearRows = $state<{ year: number; rows: Scenario[] }[]>([]);
   $effect(() => {
     const inputs = app.inputs;
+    const years = app.uploads.spot ? [] : app.spotEntries.filter((e) => app.files[e.file]).map((e) => ({ year: e.year, spot: app.files[e.file] }));
     const t = setTimeout(() => {
       techRows = techScenarios(inputs);
       policyRows = policyScenarios(inputs);
+      yearRows = years.map((y) => ({ year: y.year, rows: techScenarios({ ...inputs, spot: y.spot }) }));
     }, 250);
     return () => clearTimeout(t);
   });
@@ -34,7 +38,7 @@
   });
   $effect(() => {
     for (const e of app.pvFilesWanted) app.ensureFile(e.file);
-    if (app.spotFileWanted) app.ensureFile(app.spotFileWanted.file);
+    for (const e of app.spotEntries) app.ensureFile(e.file);
   });
 
   let liveYear = $state(new Date().getFullYear() - 1);
@@ -148,8 +152,17 @@
               <option value="DK2">DK2 (Zealand)</option>
             </select>
           </label>
+          {#if app.spotEntries.length > 1 && !app.uploads.spot}
+            <label class="select">
+              <span>Price year</span>
+              <select bind:value={s.spotYear}>
+                <option value={0}>Latest ({app.spotEntries[0].year})</option>
+                {#each app.spotEntries as e (e.file)}<option value={e.year}>{e.year} (avg {e.mean.toFixed(2)} kr/kWh)</option>{/each}
+              </select>
+            </label>
+          {/if}
           <div class="live">
-            <NumberField label="Year" bind:value={liveYear} step={1} min={2015} max={2030} />
+            <NumberField label="Fetch other year" bind:value={liveYear} step={1} min={2015} max={2030} />
             <button class="button" onclick={fetchLive}>Fetch</button>
           </div>
         </div>
@@ -192,6 +205,8 @@
         <NumberField label="Inverter replacement" bind:value={s.investment.inverterReplacementCost} unit="DKK" step={1000} min={0} />
         <NumberField label="…in year" bind:value={s.investment.inverterReplacementYear} unit="(0 = none)" step={1} min={0} />
         <NumberField label="Lifetime" bind:value={s.investment.lifetimeYears} unit="years" step={1} min={1} max={50} />
+        <NumberField label="Battery life" bind:value={s.investment.batteryLifetimeYears!} unit="years (0 = never replaced)" step={1} min={0} />
+        <NumberField label="Battery replacement price" bind:value={s.investment.batteryReplacementShare!} unit="% of today's" step={5} factor={100} />
         <NumberField label="Discount rate" bind:value={s.investment.discountRate} unit="%" step={0.5} factor={100} />
         <NumberField label="Price escalation" bind:value={s.investment.priceEscalation} unit="%/yr" step={0.5} factor={100} />
       </div>
@@ -252,6 +267,17 @@
       <ScenarioTable rows={techRows} />
       <p class="note">Uses the sizes and prices above, switching each technology on or off.</p>
     </div>
+
+    {#if yearRows.length > 1}
+      <div class="card">
+        <h2>Same setup, actual prices from each year</h2>
+        <YearTable rows={yearRows} />
+        <p class="note">
+          Actual hourly {s.spotArea} spot prices from Energi Data Service, with today's tariffs and taxes. Each year's prices are
+          repeated over the whole lifetime, so this shows how much the answer depends on the price level and volatility.
+        </p>
+      </div>
+    {/if}
 
     <div class="card">
       <h2>Pricing and policy scenarios</h2>

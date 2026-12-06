@@ -11,14 +11,15 @@ const withTariffs = (inputs: Inputs, patch: Partial<GridTariffs>): Inputs => ({ 
 
 /** Same technology, different technology mixes. */
 export function techScenarios(inputs: Inputs): Scenario[] {
-  const v = (label: string, description: string, pv: boolean, bat: boolean): Scenario => ({
+  const v = (label: string, description: string, pv: boolean, bat: boolean, arbitrage = inputs.battery.gridArbitrage): Scenario => ({
     label,
     description,
-    r: analyse({ ...inputs, pv: { ...inputs.pv, enabled: pv }, battery: { ...inputs.battery, enabled: bat } }),
+    r: analyse({ ...inputs, pv: { ...inputs.pv, enabled: pv }, battery: { ...inputs.battery, enabled: bat, gridArbitrage: arbitrage } }),
   });
   return [
     v('Solar only', 'Solar panels, no battery', true, false),
-    v('Battery only', 'Battery, no solar panels', false, true),
+    // Without solar a battery can only earn money by charging in cheap hours
+    v('Battery only', 'Battery, no solar panels; charges from the grid in cheap hours', false, true, true),
     v('Solar + battery', 'Both', true, true),
   ];
 }

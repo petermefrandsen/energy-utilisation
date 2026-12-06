@@ -73,6 +73,10 @@ export interface Investment {
   inverterReplacementCost: number;
   inverterReplacementYear: number;
   lifetimeYears: number;
+  /** Battery life in years; it is replaced at this age if the project runs longer (0 = never) */
+  batteryLifetimeYears?: number;
+  /** Replacement price as a share of today's battery price (prices are expected to fall), e.g. 0.6 */
+  batteryReplacementShare?: number;
   /** Nominal discount rate, e.g. 0.05 */
   discountRate: number;
   /** Yearly electricity price escalation, e.g. 0.02 */

@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analyse, sampleConsumption, samplePvPerKWp, sampleSpot } from './lib/engine';
+import { analyse, sampleConsumption, samplePvPerKWp, sampleSpot, techScenarios } from './lib/engine';
 import { DEFAULT_SETTINGS } from './lib/state.svelte';
 
 const dir = new URL('../public/data/', import.meta.url);
@@ -54,5 +54,18 @@ describe.skipIf(!hasData)('calibration on bundled data', () => {
       ),
     );
     expect(e.pvProduction).toBeGreaterThan(0);
+
+    // Technology comparison on each bundled price year
+    const lines: string[] = ['year | case | avg spot | savings yr1 | NPV | payback | IRR'];
+    for (const entry of manifest.spot.filter((x: { area: string }) => x.area === s.spotArea)) {
+      const spot = load(entry.file);
+      const base = { consumption: sampleConsumption(s.consumptionAnnualKWh), ev: s.ev, pvPerKWp: pvEntry ? load(pvEntry.file) : samplePvPerKWp(s.pvAnnualYield), spot, tariffs: s.tariffs, pv: s.pv, battery: s.battery, investment: s.investment };
+      for (const sc of techScenarios(base)) {
+        lines.push(
+          [entry.year, sc.label, (entry.mean as number).toFixed(3), Math.round(sc.r.yearOneSavings), Math.round(sc.r.npv), sc.r.simplePaybackYears?.toFixed(1) ?? '-', sc.r.irr === null ? '-' : (sc.r.irr * 100).toFixed(1) + '%'].join(' | '),
+        );
+      }
+    }
+    console.log(lines.join('\n'));
   });
 });

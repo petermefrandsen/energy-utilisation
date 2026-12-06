@@ -7,7 +7,7 @@
  * Usage: node scripts/fetch-data.ts
  */
 import { mkdir, writeFile } from 'node:fs/promises';
-import { fetchSpotYear, type PriceArea } from '../src/lib/data/energidataservice.ts';
+import { fetchSpotYears, type PriceArea } from '../src/lib/data/energidataservice.ts';
 import { fetchPvgisYear } from '../src/lib/data/pvgis.ts';
 
 const OUT = new URL('../public/data/', import.meta.url);
@@ -24,7 +24,8 @@ async function retry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
       return await fn();
     } catch (e) {
       if (i >= attempts) throw e;
-      await new Promise((r) => setTimeout(r, 2000 * 2 ** i));
+      // Energi Data Service rate-limits hard; back off up to ~1 minute
+      await new Promise((r) => setTimeout(r, 4000 * 2 ** i));
     }
   }
 }
@@ -40,20 +41,21 @@ interface Manifest {
 async function main() {
   await mkdir(OUT, { recursive: true });
   const manifest: Manifest = { generated: new Date().toISOString(), spot: [], pv: [] };
-  const spotYear = new Date().getUTCFullYear() - 1;
-
-  for (const area of ['DK1', 'DK2'] as PriceArea[]) {
-    try {
-      const values = round(await retry(() => fetchSpotYear(area, spotYear)), 4);
-      const file = `spot-${area}-${spotYear}.json`;
+  const lastYear = new Date().getUTCFullYear() - 1;
+  // DK1 and DK2 for the last four full years (incl. the 2022 price crisis), in as few requests as possible
+  try {
+    const byKey = await retry(() => fetchSpotYears(['DK1', 'DK2'], lastYear - 3, lastYear), 5);
+    for (const [key, raw] of byKey) {
+      const [area, year] = key.split('-') as [PriceArea, string];
+      const values = round(raw, 4);
+      const file = `spot-${key}.json`;
       await writeFile(new URL(file, OUT), JSON.stringify(values));
       const mean = values.reduce((a, b) => a + b, 0) / values.length;
-      manifest.spot.push({ area, year: spotYear, file, mean });
-      console.log(`spot ${area} ${spotYear}: mean ${mean.toFixed(3)} DKK/kWh`);
-    } catch (e) {
-      console.warn(`spot ${area} failed: ${(e as Error).message}`);
+      manifest.spot.push({ area, year: +year, file, mean });
+      console.log(`spot ${key}: mean ${mean.toFixed(3)} DKK/kWh`);
     }
-    await new Promise((r) => setTimeout(r, 2000));
+  } catch (e) {
+    console.warn(`spot prices failed: ${(e as Error).message}`);
   }
 
   for (const angle of ANGLES) {

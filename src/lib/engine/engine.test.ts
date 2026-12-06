@@ -98,3 +98,42 @@ describe('csv', () => {
     expect(warnings.length).toBeGreaterThan(0);
   });
 });
+
+import { evLoadSeries } from './ev';
+
+describe('EV charging', () => {
+  const ev = { enabled: true, annualKm: 15000, kWhPer100Km: 18, chargerKW: 11, arriveHour: 17, departHour: 7, smartCharging: true };
+  const spot = sampleSpot(0.6);
+
+  it('delivers the yearly energy within the plug-in window', () => {
+    const base = sampleConsumption(4000);
+    const r = evLoadSeries(ev, base, DEFAULT_TARIFFS, spot);
+    expect(r.annualKWh).toBeCloseTo(2700, 0);
+    expect(r.unmetKWh).toBeCloseTo(0, 6);
+    for (let i = 0; i < HOURS_PER_YEAR; i++) {
+      const h = i % 24;
+      if (r.series[i] > 0) expect(h >= 17 || h < 7).toBe(true);
+    }
+  });
+
+  it('respects the grid connection limit', () => {
+    const base = new Float64Array(HOURS_PER_YEAR).fill(15);
+    const r = evLoadSeries(ev, base, { ...DEFAULT_TARIFFS, gridConnectionKW: 17.3 }, spot);
+    for (let i = 0; i < HOURS_PER_YEAR; i++) expect(base[i] + r.series[i]).toBeLessThanOrEqual(17.3 + 1e-9);
+    expect(r.limitedHours).toBeGreaterThan(0);
+  });
+
+  it('smart charging is cheaper than immediate charging', () => {
+    const house = sampleConsumption(4000);
+    const cost = (series: Float64Array) => {
+      const i0 = { ...base(), consumption: series };
+      i0.pv.enabled = false;
+      i0.battery.enabled = false;
+      return analyse(i0).baselineYearCost;
+    };
+    const smart = evLoadSeries(ev, house, DEFAULT_TARIFFS, spot).series;
+    const dumb = evLoadSeries({ ...ev, smartCharging: false }, house, DEFAULT_TARIFFS, spot).series;
+    const add = (s: Float64Array) => house.map((v, i) => v + s[i]);
+    expect(cost(add(smart))).toBeLessThan(cost(add(dumb)));
+  });
+});

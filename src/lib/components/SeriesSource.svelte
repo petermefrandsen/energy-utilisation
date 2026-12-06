@@ -12,9 +12,11 @@
     csvName: string;
     /** Divide by 1000 when values look like DKK/MWh */
     detectPerMWh?: boolean;
+    /** Where the current data comes from when nothing is uploaded */
+    sourceLabel?: string;
     children?: import('svelte').Snippet;
   }
-  let { title, description, aggregation, upload = $bindable(), current, csvName, detectPerMWh = false, children }: Props = $props();
+  let { title, description, aggregation, upload = $bindable(), current, csvName, detectPerMWh = false, sourceLabel = 'Sample data', children }: Props = $props();
 
   let error = $state('');
 
@@ -61,7 +63,7 @@
 <div class="source">
   <div class="head">
     <h3>{title}</h3>
-    <span class="badge" class:uploaded={!!upload}>{upload ? 'Uploaded' : 'Sample data'}</span>
+    <span class="badge" class:uploaded={!!upload}>{upload ? 'Uploaded' : sourceLabel}</span>
   </div>
   <p class="desc">{description}</p>
 

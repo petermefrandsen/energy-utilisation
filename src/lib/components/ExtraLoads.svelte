@@ -11,10 +11,6 @@
     { value: 'flat', label: 'Flat, all hours' },
   ];
 
-  const presets: Omit<ExtraLoad, 'id'>[] = [
-    { name: 'Electric car (15,000 km/yr)', annualKWh: 2700, profile: 'night' },
-    { name: 'Heat pump', annualKWh: 4500, profile: 'heating' },
-  ];
 
   function add(p: Omit<ExtraLoad, 'id'> = { name: 'Extra load', annualKWh: 1000, profile: 'flat' }) {
     loads = [...loads, { ...p, id: crypto.randomUUID() }];
@@ -26,7 +22,7 @@
 
 <div class="extra">
   <h3>Additional consumption estimates</h3>
-  <p class="desc">Add expected new loads on top of the consumption data, such as an EV or heat pump.</p>
+  <p class="desc">Add other expected loads on top of the consumption data.</p>
   {#each loads as l (l.id)}
     <div class="row">
       <input class="name" bind:value={l.name} aria-label="Name" />
@@ -39,10 +35,7 @@
     </div>
   {/each}
   <div class="actions">
-    {#each presets as p (p.name)}
-      <button class="chip" onclick={() => add(p)}>+ {p.name}</button>
-    {/each}
-    <button class="chip" onclick={() => add()}>+ Custom</button>
+    <button class="chip" onclick={() => add()}>+ Add load</button>
   </div>
 </div>
 

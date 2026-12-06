@@ -5,3 +5,5 @@ export * from './sampleData';
 export * from './simulate';
 export * from './finance';
 export * from './csv';
+export * from './ev';
+export * from './scenarios';

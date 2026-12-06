@@ -30,23 +30,32 @@ export function importPrice(t: GridTariffs, spot: number, hourIndex: number, yea
 /** Value received per exported kWh, DKK (private persons: no VAT). */
 export function exportPrice(t: GridTariffs, spot: number, year: number, escalation: number): number {
   const esc = Math.pow(1 + escalation, year - 1);
-  return (spot - t.exportFee - t.exportGridTariff) * esc;
+  const gross = t.exportMode === 'fixed' ? t.exportFixedPrice : spot - t.exportFee;
+  return (gross - t.exportGridTariff - t.exportExtraTariff) * esc;
 }
 
 /**
- * Indicative 2026 defaults, excl. VAT (DKK/kWh). Grid tariffs resemble a typical
- * Zealand/Copenhagen grid company; edit to match your own grid company.
- * Elafgift is reduced to the EU minimum (0.8 øre) in 2026–2027, then assumed back at the 2025 level.
+ * 2026 defaults for DK1 / N1, excl. VAT (DKK/kWh). Edit to match your own grid company.
+ * - N1 C-customer tariffs 2026 (incl. VAT: low 11, high 33/16, peak 99/43 øre) divided by 1.25.
+ * - Energinet 2026: systemtarif 7.2 øre + nettarif 4.3 øre.
+ * - Elafgift is reduced to the EU minimum (0.8 øre) in 2026–2027 and assumed back at the 2025 level (72.7 øre) from 2028.
+ * - Export: spot minus supplier fee, minus Energinet indfødningstarif 0.50 øre + balancetarif 0.53 øre.
+ *   Yearly producer fees: N1 production subscription ~161 kr.
  */
 export const DEFAULT_TARIFFS: GridTariffs = {
-  winter: { low: 0.14, high: 0.41, peak: 1.23 },
-  summer: { low: 0.14, high: 0.21, peak: 0.54 },
-  energinet: 0.15,
+  winter: { low: 0.088, high: 0.264, peak: 0.792 },
+  summer: { low: 0.088, high: 0.128, peak: 0.344 },
+  energinet: 0.115,
   supplierMarkup: 0.05,
   electricityTaxNow: 0.008,
   electricityTaxNowYears: 2,
   electricityTaxLater: 0.727,
   vat: 0.25,
+  exportMode: 'spot',
+  exportFixedPrice: 0.5,
   exportFee: 0.03,
-  exportGridTariff: 0.01,
+  exportGridTariff: 0.0103,
+  exportExtraTariff: 0,
+  exportYearlyFees: 161,
+  gridConnectionKW: 17.3,
 };

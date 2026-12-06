@@ -10,6 +10,8 @@ export interface YearSimulation {
   baselineCost: number;
   /** Net cost with the chosen technologies (import cost − export revenue) */
   scenarioCost: number;
+  hoursAtGridLimit: number;
+  peakImportKW: number;
 }
 
 /**
@@ -55,6 +57,8 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
   let soc = cap * 0.5;
   let baselineCost = 0;
   let scenarioCost = 0;
+  let hoursAtGridLimit = 0;
+  let peakImportKW = 0;
 
   for (let i = 0; i < n; i++) {
     const load = consumption[i];
@@ -85,15 +89,18 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
         deficit -= discharge;
       }
       if (isCheap) {
-        gridCharge = Math.min(pmax - charge, (cap - soc) / etaOneWay);
+        const headroom = Math.max(0, tariffs.gridConnectionKW - deficit);
+        gridCharge = Math.min(pmax - charge, (cap - soc) / etaOneWay, headroom);
         if (gridCharge > 0) soc += gridCharge * etaOneWay;
         else gridCharge = 0;
       }
     }
 
-    // Curtail export when it would cost money (negative prices)
-    const exported = exportPrices[i] > 0 ? surplus : 0;
+    // Curtail export when it would cost money (negative prices) or exceeds the grid connection
+    const exported = exportPrices[i] > 0 ? Math.min(surplus, tariffs.gridConnectionKW) : 0;
     const imported = deficit + gridCharge;
+    if (imported > tariffs.gridConnectionKW + 1e-9) hoursAtGridLimit++;
+    if (imported > peakImportKW) peakImportKW = imported;
 
     flows.selfConsumed[i] = direct + charge; // PV used locally: directly or stored in the battery
     flows.batteryCharge[i] = charge + gridCharge;
@@ -105,5 +112,5 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
     scenarioCost += imported * importPrices[i] - exported * exportPrices[i];
   }
 
-  return { flows, importPrices, exportPrices, baselineCost, scenarioCost };
+  return { flows, importPrices, exportPrices, baselineCost, scenarioCost, hoursAtGridLimit, peakImportKW };
 }

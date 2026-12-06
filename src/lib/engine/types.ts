@@ -27,10 +27,20 @@ export interface GridTariffs {
   electricityTaxLater: number;
   /** VAT rate, e.g. 0.25 */
   vat: number;
-  /** Fee deducted from spot price when selling surplus, DKK/kWh */
+  /** How exported energy is paid: spot price minus fees, or a fixed price */
+  exportMode: 'spot' | 'fixed';
+  /** Fixed export price, DKK/kWh (exportMode = 'fixed') */
+  exportFixedPrice: number;
+  /** Supplier fee deducted from spot price when selling surplus, DKK/kWh */
   exportFee: number;
-  /** Feed-in tariff paid to the grid company for exported energy, DKK/kWh */
+  /** Feed-in tariffs for exported energy (Energinet indfødning + balance, grid company), DKK/kWh */
   exportGridTariff: number;
+  /** Extra producer tariff scenario (discussed, not adopted), DKK/kWh */
+  exportExtraTariff: number;
+  /** Yearly fixed fees for being a producer (grid company + supplier subscription), DKK */
+  exportYearlyFees: number;
+  /** Max power through the grid connection (main fuse), kW. Applies to import and export. */
+  gridConnectionKW: number;
 }
 
 export interface PvConfig {
@@ -69,6 +79,20 @@ export interface Investment {
   priceEscalation: number;
 }
 
+export interface EvConfig {
+  enabled: boolean;
+  annualKm: number;
+  kWhPer100Km: number;
+  /** Charger power, kW */
+  chargerKW: number;
+  /** Hour the car is plugged in (0–23) */
+  arriveHour: number;
+  /** Hour the car must be charged by (0–23) */
+  departHour: number;
+  /** Charge in the cheapest hours of the plug-in window instead of immediately */
+  smartCharging: boolean;
+}
+
 export interface Inputs {
   consumption: HourlySeries; // kWh per hour
   pvPerKWp: HourlySeries; // kWh per kWp per hour
@@ -96,8 +120,12 @@ export interface YearEnergySummary {
   gridImport: number;
   gridExport: number;
   batteryThroughput: number;
-  /** PV energy dropped because export prices were negative */
+  /** PV energy dropped because export prices were negative or the grid connection was full */
   curtailed: number;
+  /** Hours where import would exceed the grid connection limit */
+  hoursAtGridLimit: number;
+  /** Peak hourly grid import, kW */
+  peakImportKW: number;
 }
 
 export interface MonthlyRow {

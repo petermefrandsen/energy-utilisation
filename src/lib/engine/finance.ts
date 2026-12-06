@@ -86,6 +86,7 @@ export function analyse(inputs: Inputs): Result {
     const sim = y === 1 ? first : simulateYear(inputs, y);
     const savings = sim.baselineCost - sim.scenarioCost;
     let costs = anyTech ? investment.yearlyOandM * Math.pow(1 + investment.priceEscalation, y - 1) : 0;
+    if (inputs.pv.enabled && inputs.pv.kWp > 0) costs += inputs.tariffs.exportYearlyFees;
     if (anyTech && inputs.pv.enabled && investment.inverterReplacementYear > 0 && y === investment.inverterReplacementYear) {
       costs += investment.inverterReplacementCost;
     }
@@ -112,6 +113,8 @@ export function analyse(inputs: Inputs): Result {
       gridExport,
       batteryThroughput: sum(f.batteryDischarge),
       curtailed: curtailedKWh,
+      hoursAtGridLimit: first.hoursAtGridLimit,
+      peakImportKW: first.peakImportKW,
     },
     selfConsumptionRatio: pvProduction > 0 ? selfConsumed / pvProduction : 0,
     selfSufficiencyRatio: consumption > 0 ? Math.max(0, Math.min(1, 1 - gridImport / consumption)) : 0,

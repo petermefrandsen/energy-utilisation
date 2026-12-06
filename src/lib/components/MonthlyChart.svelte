@@ -6,7 +6,7 @@
 
   const W = 640;
   const H = 240;
-  const m = { top: 12, right: 8, bottom: 24, left: 48 };
+  const m = { top: 24, right: 8, bottom: 24, left: 48 };
   const iw = W - m.left - m.right;
   const ih = H - m.top - m.bottom;
 
@@ -70,7 +70,7 @@
         onpointerleave={() => (hover = null)}
       />
     {/each}
-    <text class="axis" x={4} y={m.top} dominant-baseline="hanging">kWh</text>
+    <text class="axis" x={4} y={2} dominant-baseline="hanging">kWh</text>
   </svg>
   {#if hover !== null}
     {@const r = rows[hover]}

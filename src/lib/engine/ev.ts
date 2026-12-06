@@ -1,0 +1,51 @@
+import { importPrice } from './tariffs';
+import { HOURS_PER_YEAR, type EvConfig, type GridTariffs, type HourlySeries } from './types';
+
+export interface EvLoad {
+  series: HourlySeries;
+  annualKWh: number;
+  /** Energy that could not be delivered within the plug-in window (charger or grid limit) */
+  unmetKWh: number;
+  /** Hours where charging was reduced because of the grid connection limit */
+  limitedHours: number;
+}
+
+/**
+ * Hourly EV charging load. Each day the car arrives at `arriveHour` and must be charged by
+ * `departHour`. Charging power is limited by the charger and by the grid connection minus the
+ * household's own load in that hour. Smart charging uses the cheapest hours of the window.
+ */
+export function evLoadSeries(ev: EvConfig, baseLoad: HourlySeries, tariffs: GridTariffs, spot: HourlySeries): EvLoad {
+  const series = new Float64Array(HOURS_PER_YEAR);
+  if (!ev.enabled || ev.annualKm <= 0) return { series, annualKWh: 0, unmetKWh: 0, limitedHours: 0 };
+
+  const daily = (ev.annualKm * ev.kWhPer100Km) / 100 / 365;
+  const arrive = ((Math.round(ev.arriveHour) % 24) + 24) % 24;
+  const depart = ((Math.round(ev.departHour) % 24) + 24) % 24;
+  const windowLen = depart > arrive ? depart - arrive : 24 - arrive + depart;
+  let unmet = 0;
+  const limited = new Set<number>();
+
+  for (let d = 0; d < 365; d++) {
+    const hours: number[] = [];
+    for (let k = 0; k < windowLen; k++) hours.push((d * 24 + arrive + k) % HOURS_PER_YEAR);
+    if (ev.smartCharging) {
+      const price = (h: number) => importPrice(tariffs, spot[h], h, 1, 0);
+      hours.sort((a, b) => price(a) - price(b));
+    }
+    let need = daily;
+    for (const h of hours) {
+      if (need <= 1e-9) break;
+      const headroom = Math.max(0, tariffs.gridConnectionKW - baseLoad[h] - series[h]);
+      const p = Math.min(ev.chargerKW, headroom, need);
+      if (headroom < ev.chargerKW && p < need) limited.add(h);
+      if (p > 0) {
+        series[h] += p;
+        need -= p;
+      }
+    }
+    unmet += Math.max(0, need);
+  }
+  const annualKWh = series.reduce((a, b) => a + b, 0);
+  return { series, annualKWh, unmetKWh: unmet, limitedHours: limited.size };
+}

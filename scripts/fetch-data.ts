@@ -16,6 +16,18 @@ const PVGIS_YEAR = 2023; // latest year in PVGIS-SARAH3
 const ANGLES = [15, 30, 45];
 const ASPECTS = [-90, -45, 0, 45, 90];
 
+/** Retry with backoff: Energi Data Service and PVGIS both rate-limit (HTTP 429). */
+async function retry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= attempts) throw e;
+      await new Promise((r) => setTimeout(r, 2000 * 2 ** i));
+    }
+  }
+}
+
 const round = (v: number[], d: number) => v.map((x) => Math.round(x * 10 ** d) / 10 ** d);
 
 interface Manifest {
@@ -31,7 +43,7 @@ async function main() {
 
   for (const area of ['DK1', 'DK2'] as PriceArea[]) {
     try {
-      const values = round(await fetchSpotYear(area, spotYear), 4);
+      const values = round(await retry(() => fetchSpotYear(area, spotYear)), 4);
       const file = `spot-${area}-${spotYear}.json`;
       await writeFile(new URL(file, OUT), JSON.stringify(values));
       const mean = values.reduce((a, b) => a + b, 0) / values.length;
@@ -40,12 +52,13 @@ async function main() {
     } catch (e) {
       console.warn(`spot ${area} failed: ${(e as Error).message}`);
     }
+    await new Promise((r) => setTimeout(r, 2000));
   }
 
   for (const angle of ANGLES) {
     for (const aspect of ASPECTS) {
       try {
-        const values = round(await fetchPvgisYear({ lat: SITE.lat, lon: SITE.lon, angle, aspect, year: PVGIS_YEAR }), 4);
+        const values = round(await retry(() => fetchPvgisYear({ lat: SITE.lat, lon: SITE.lon, angle, aspect, year: PVGIS_YEAR })), 4);
         const file = `pv-${SITE.name.toLowerCase()}-${angle}-${aspect}.json`;
         await writeFile(new URL(file, OUT), JSON.stringify(values));
         const annual = values.reduce((a, b) => a + b, 0);

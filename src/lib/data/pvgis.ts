@@ -21,7 +21,7 @@ export async function fetchPvgisYear(q: PvgisQuery, fetchFn: typeof fetch = fetc
   const params = new URLSearchParams({
     lat: String(q.lat),
     lon: String(q.lon),
-    peakpowercalc: '1',
+    peakpower: '1',
     pvcalculation: '1',
     loss: String(q.loss ?? 14),
     angle: String(q.angle),
@@ -31,7 +31,7 @@ export async function fetchPvgisYear(q: PvgisQuery, fetchFn: typeof fetch = fetc
     outputformat: 'json',
   });
   const res = await fetchFn(`https://re.jrc.ec.europa.eu/api/v5_3/seriescalc?${params}`);
-  if (!res.ok) throw new Error(`PVGIS: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`PVGIS: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
   const json = (await res.json()) as { outputs: { hourly: { time: string; P: number }[] } };
   const points = json.outputs.hourly.map((r) => {
     // time like "20230101:0010" (UTC)

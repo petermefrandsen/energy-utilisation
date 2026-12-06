@@ -9,9 +9,7 @@
   let cols = $derived([
     { label: 'Solar only', f: (m: number) => saving(by['Solar only'], m) },
     { label: 'Battery only', f: (m: number) => saving(by['Battery only'], m) },
-    { label: 'Battery trading', f: (m: number) => saving(by['Battery trading'], m) },
     { label: 'Battery on top of solar', f: (m: number) => saving(by['Solar + battery'], m) - saving(by['Solar only'], m) },
-    { label: 'Trading battery on top of solar', f: (m: number) => saving(by['Solar + battery trading'], m) - saving(by['Solar only'], m) },
   ]);
 </script>
 

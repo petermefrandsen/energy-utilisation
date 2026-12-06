@@ -204,7 +204,6 @@
           <NumberField label="Round-trip efficiency" bind:value={s.battery.roundTripEfficiency} unit="%" step={1} factor={100} />
         </div>
         <label class="check"><input type="checkbox" bind:checked={s.battery.gridArbitrage} /> Also charge from grid in cheap hours (simple price arbitrage)</label>
-        <label class="check"><input type="checkbox" bind:checked={s.battery.gridExport} /> Sell stored power to the grid at the day's price peaks</label>
       {/if}
     </div>
 
@@ -278,7 +277,7 @@
     <div class="card">
       <h2>Compare technologies</h2>
       <ScenarioTable rows={techRows} showDescription />
-      <p class="note">Uses the sizes and prices above, switching each technology and battery strategy on or off.</p>
+      <p class="note">Uses the sizes and prices above, switching each technology on or off. The battery only covers the house's own use; it never sells to the grid.</p>
     </div>
 
     {#if techRows.length}

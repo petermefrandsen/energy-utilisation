@@ -79,7 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   extraLoads: [],
   tariffs: DEFAULT_TARIFFS,
   pv: { enabled: true, kWp: 13.5, degradation: 0.005 },
-  battery: { enabled: true, capacityKWh: 9.2, powerKW: 10, roundTripEfficiency: 0.9, gridArbitrage: false, gridExport: false },
+  battery: { enabled: true, capacityKWh: 9.2, powerKW: 10, roundTripEfficiency: 0.9, gridArbitrage: false },
   investment: {
     pvCostPerKWp: 6500,
     batteryCostPerKWh: 4000,

@@ -68,9 +68,9 @@ describe.skipIf(!hasData)('calibration on bundled data', () => {
         return r.baselineCost - r.scenarioCost;
       };
       lines.push(
-        'monthly savings solar | battery only | battery trading | battery on top of solar | trading battery on top: ' +
+        'monthly savings solar | battery only | battery on top of solar: ' +
           Array.from({ length: 12 }, (_, m) =>
-            [sav('Solar only', m), sav('Battery only', m), sav('Battery trading', m), sav('Solar + battery', m) - sav('Solar only', m), sav('Solar + battery trading', m) - sav('Solar only', m)]
+            [sav('Solar only', m), sav('Battery only', m), sav('Solar + battery', m) - sav('Solar only', m)]
               .map((v) => Math.round(v))
               .join('/'),
           ).join('  '),

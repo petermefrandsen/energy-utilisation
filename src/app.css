@@ -1,0 +1,84 @@
+:root {
+  color-scheme: light;
+  --surface-0: #f6f7f9;
+  --surface-1: #ffffff;
+  --surface-2: #eef0f3;
+  --border: #e1e4e8;
+  --grid: #eceef1;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --accent: #257de0;
+  --accent-strong: #1b5fae;
+  --accent-soft: #e3effc;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --critical: #c62828;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.45;
+  color: var(--text-primary);
+  background: var(--surface-0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111213;
+    --surface-1: #191919;
+    --surface-2: #242527;
+    --border: #2e3033;
+    --grid: #26282a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --accent: #338ced;
+    --accent-strong: #8cc0f7;
+    --accent-soft: #1b2d44;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --critical: #ef6b6b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+button.link:hover {
+  text-decoration: underline;
+}
+
+.button,
+button.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.button:hover,
+button.chip:hover {
+  border-color: var(--accent);
+}
+button.chip {
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+}

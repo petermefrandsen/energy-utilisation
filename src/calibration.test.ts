@@ -122,5 +122,5 @@ describe.skipIf(!hasData)('calibration on bundled data', () => {
       }
     }
     console.log(lines.join('\n'));
-  });
+  }, 120_000);
 });

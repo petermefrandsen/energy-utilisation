@@ -91,10 +91,21 @@ export interface EvConfig {
   departHour: number;
   /** Charge in the cheapest hours of the plug-in window instead of immediately */
   smartCharging: boolean;
+  /** Prefer hours with solar surplus (valued at the export price) when smart charging */
+  solarAware: boolean;
+  /** Car is at home and plugged in all day on Saturdays and Sundays */
+  homeWeekends?: boolean;
+  /** Share of grid energy that ends up in the car battery, e.g. 0.9 */
+  chargingEfficiency: number;
 }
 
 export interface Inputs {
-  consumption: HourlySeries; // kWh per hour
+  /** House consumption incl. extra loads, excl. EV, kWh per hour */
+  consumption: HourlySeries;
+  /** Electric car(s); charging is scheduled per scenario (with/without solar) */
+  ev?: EvConfig;
+  /** Set internally: load used for the no-investment baseline when it differs from `consumption` */
+  baselineConsumption?: HourlySeries;
   pvPerKWp: HourlySeries; // kWh per kWp per hour
   spot: HourlySeries; // DKK/kWh excl. VAT
   tariffs: GridTariffs;
@@ -147,7 +158,17 @@ export interface CashflowRow {
   discountedCumulative: number;
 }
 
+export interface EvSummary {
+  /** kWh drawn for charging per year (incl. charging losses) */
+  annualKWh: number;
+  unmetKWh: number;
+  limitedHours: number;
+  /** kWh of charging covered directly by solar surplus (scenario) */
+  fromSolarKWh: number;
+}
+
 export interface Result {
+  ev: EvSummary | null;
   energy: YearEnergySummary;
   selfConsumptionRatio: number;
   selfSufficiencyRatio: number;

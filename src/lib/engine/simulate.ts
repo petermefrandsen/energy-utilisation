@@ -22,6 +22,7 @@ export interface YearSimulation {
  */
 export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
   const { consumption, pvPerKWp, spot, tariffs, pv, battery, investment } = inputs;
+  const baselineLoad = inputs.baselineConsumption ?? consumption;
   const n = HOURS_PER_YEAR;
   const flows: HourlyFlows = {
     gridImport: new Float64Array(n),
@@ -64,7 +65,7 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
     const load = consumption[i];
     const prod = (pvPerKWp[i] ?? 0) * pvFactor;
     flows.pvProduction[i] = prod;
-    baselineCost += load * importPrices[i];
+    baselineCost += baselineLoad[i] * importPrices[i];
 
     const direct = Math.min(load, prod);
     let surplus = prod - direct;

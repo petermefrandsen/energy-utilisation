@@ -13,8 +13,9 @@ import { fetchPvgisYear } from '../src/lib/data/pvgis.ts';
 const OUT = new URL('../public/data/', import.meta.url);
 const SITE = { name: 'Odder', lat: 55.973, lon: 10.153 };
 const PVGIS_YEAR = 2023; // latest year in PVGIS-SARAH3
-const ANGLES = [15, 30, 45];
-const ASPECTS = [-90, -45, 0, 45, 90];
+// Includes the house's own roof: 12° tilt facing 256° compass = 76° in PVGIS (0 = south, 90 = west)
+const ANGLES = [12, 15, 30, 45];
+const ASPECTS = [-90, -45, 0, 45, 76, 90];
 
 /** Retry with backoff: Energi Data Service and PVGIS both rate-limit (HTTP 429). */
 async function retry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {

@@ -26,10 +26,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm test
       # Real sample data (DK spot prices, PVGIS solar for Odder). Non-fatal: the app falls back to synthetic data.
       - run: npm run fetch-data
         continue-on-error: true
+      # Tests include a calibration run of the default house case on the downloaded data
+      - run: npx vitest run --silent=false
       - run: npm run build:pages
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'

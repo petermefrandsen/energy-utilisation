@@ -102,7 +102,7 @@ describe('csv', () => {
 import { evLoadSeries } from './ev';
 
 describe('EV charging', () => {
-  const ev = { enabled: true, annualKm: 15000, kWhPer100Km: 18, chargerKW: 11, arriveHour: 17, departHour: 7, smartCharging: true };
+  const ev = { enabled: true, annualKm: 15000, kWhPer100Km: 18, chargerKW: 11, arriveHour: 17, departHour: 7, smartCharging: true, solarAware: true, chargingEfficiency: 1 };
   const spot = sampleSpot(0.6);
 
   it('delivers the yearly energy within the plug-in window', () => {
@@ -135,5 +135,16 @@ describe('EV charging', () => {
     const dumb = evLoadSeries({ ...ev, smartCharging: false }, house, DEFAULT_TARIFFS, spot).series;
     const add = (s: Float64Array) => house.map((v, i) => v + s[i]);
     expect(cost(add(smart))).toBeLessThan(cost(add(dumb)));
+  });
+});
+
+describe('solar-aware EV charging', () => {
+  it('uses more solar and saves more when the car is home in daytime', () => {
+    const ev = { enabled: true, annualKm: 20000, kWhPer100Km: 14, chargerKW: 11, arriveHour: 8, departHour: 8, smartCharging: true, solarAware: false, chargingEfficiency: 0.9 };
+    const plain = analyse({ ...base(), ev });
+    const aware = analyse({ ...base(), ev: { ...ev, solarAware: true } });
+    expect(aware.ev!.annualKWh).toBeCloseTo(20000 * 0.14 / 0.9, 0);
+    expect(aware.ev!.fromSolarKWh).toBeGreaterThan(plain.ev!.fromSolarKWh);
+    expect(aware.yearOneSavings).toBeGreaterThan(plain.yearOneSavings);
   });
 });

@@ -1,0 +1,58 @@
+/// <reference types="node" />
+/**
+ * Runs the default house case on the bundled real data (public/data, downloaded by `npm run fetch-data`)
+ * and logs the key results, so CI output shows whether the model is in a plausible range.
+ * Skipped when the data has not been downloaded.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { analyse, sampleConsumption, samplePvPerKWp, sampleSpot } from './lib/engine';
+import { DEFAULT_SETTINGS } from './lib/state.svelte';
+
+const dir = new URL('../public/data/', import.meta.url);
+const hasData = existsSync(new URL('index.json', dir));
+
+describe.skipIf(!hasData)('calibration on bundled data', () => {
+  it('default house case', () => {
+    const manifest = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8'));
+    const s = DEFAULT_SETTINGS;
+    const pvEntry = manifest.pv.find((e: { angle: number; aspect: number }) => e.angle === s.pvAngle && e.aspect === s.pvAspect) ?? manifest.pv[0];
+    const spotEntry = manifest.spot.find((e: { area: string }) => e.area === s.spotArea) ?? manifest.spot[0];
+    const load = (f: string) => Float64Array.from(JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as number[]);
+    const r = analyse({
+      consumption: sampleConsumption(s.consumptionAnnualKWh),
+      ev: s.ev,
+      pvPerKWp: pvEntry ? load(pvEntry.file) : samplePvPerKWp(s.pvAnnualYield),
+      spot: spotEntry ? load(spotEntry.file) : sampleSpot(s.spotMean),
+      tariffs: s.tariffs,
+      pv: s.pv,
+      battery: s.battery,
+      investment: s.investment,
+    });
+    const e = r.energy;
+    console.log(
+      JSON.stringify(
+        {
+          pv: pvEntry ? `${pvEntry.angle}°/${pvEntry.aspect}° ${(pvEntry.annual as number).toFixed(0)} kWh/kWp` : 'synthetic',
+          spot: spotEntry ? `${spotEntry.area} ${spotEntry.year}` : 'synthetic',
+          consumption: Math.round(e.consumption),
+          evKWh: Math.round(r.ev?.annualKWh ?? 0),
+          evFromSolar: Math.round(r.ev?.fromSolarKWh ?? 0),
+          pvProduction: Math.round(e.pvProduction),
+          selfConsumed: Math.round(e.selfConsumed),
+          gridExport: Math.round(e.gridExport),
+          gridImport: Math.round(e.gridImport),
+          selfConsumption: r.selfConsumptionRatio.toFixed(3),
+          selfSufficiency: r.selfSufficiencyRatio.toFixed(3),
+          capex: Math.round(r.capex),
+          yearOneSavings: Math.round(r.yearOneSavings),
+          npv: Math.round(r.npv),
+          payback: r.simplePaybackYears?.toFixed(1),
+        },
+        null,
+        1,
+      ),
+    );
+    expect(e.pvProduction).toBeGreaterThan(0);
+  });
+});

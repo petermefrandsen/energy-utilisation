@@ -205,6 +205,8 @@
         <NumberField label="Inverter replacement" bind:value={s.investment.inverterReplacementCost} unit="DKK" step={1000} min={0} />
         <NumberField label="…in year" bind:value={s.investment.inverterReplacementYear} unit="(0 = none)" step={1} min={0} />
         <NumberField label="Lifetime" bind:value={s.investment.lifetimeYears} unit="years" step={1} min={1} max={50} />
+        <NumberField label="Battery life" bind:value={s.investment.batteryLifetimeYears!} unit="years (0 = never replaced)" step={1} min={0} />
+        <NumberField label="Battery replacement price" bind:value={s.investment.batteryReplacementShare!} unit="% of today's" step={5} factor={100} />
         <NumberField label="Discount rate" bind:value={s.investment.discountRate} unit="%" step={0.5} factor={100} />
         <NumberField label="Price escalation" bind:value={s.investment.priceEscalation} unit="%/yr" step={0.5} factor={100} />
       </div>

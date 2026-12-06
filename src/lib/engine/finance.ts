@@ -118,6 +118,10 @@ export function analyse(raw: Inputs): Result {
     const savings = sim.baselineCost - sim.scenarioCost;
     let costs = anyTech ? investment.yearlyOandM * Math.pow(1 + investment.priceEscalation, y - 1) : 0;
     if (inputs.pv.enabled && inputs.pv.kWp > 0) costs += inputs.tariffs.exportYearlyFees;
+    const batLife = investment.batteryLifetimeYears ?? 0;
+    if (inputs.battery.enabled && batLife > 0 && y % batLife === 0 && y < years) {
+      costs += inputs.battery.capacityKWh * investment.batteryCostPerKWh * (investment.batteryReplacementShare ?? 1);
+    }
     if (anyTech && inputs.pv.enabled && investment.inverterReplacementYear > 0 && y === investment.inverterReplacementYear) {
       costs += investment.inverterReplacementCost;
     }

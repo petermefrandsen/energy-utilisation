@@ -173,3 +173,14 @@ describe('solar-aware EV charging', () => {
     expect(aware.yearOneSavings).toBeGreaterThan(plain.yearOneSavings);
   });
 });
+
+describe('battery replacement', () => {
+  it('adds a replacement cost at the end of battery life', () => {
+    const i = base();
+    i.investment.batteryLifetimeYears = 15;
+    i.investment.batteryReplacementShare = 0.5;
+    const r = analyse(i);
+    const without = analyse(base());
+    expect(r.cashflows[15].costs - without.cashflows[15].costs).toBeCloseTo(10 * 4500 * 0.5, 6);
+  });
+});

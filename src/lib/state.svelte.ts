@@ -88,6 +88,8 @@ export const DEFAULT_SETTINGS: Settings = {
     inverterReplacementCost: 15000,
     inverterReplacementYear: 13,
     lifetimeYears: 25,
+    batteryLifetimeYears: 15,
+    batteryReplacementShare: 0.6,
     discountRate: 0.04,
     priceEscalation: 0.02,
   },

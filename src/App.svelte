@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { analyse, MONTH_LABELS, type Scenario } from './lib/engine';
+  import { analyse, MONTH_LABELS, type Scenario, type SizeRow } from './lib/engine';
   import type { WorkerRequest, WorkerResponse } from './lib/scenarioWorker';
   import { fetchSpotYear } from './lib/data/energidataservice';
   import { app } from './lib/state.svelte';
-  import { fmtDkk, fmtKWh, fmtNum } from './lib/format';
+  import { fmtDkk, fmtInt, fmtKWh, fmtNum } from './lib/format';
   import NumberField from './lib/components/NumberField.svelte';
   import SeriesSource from './lib/components/SeriesSource.svelte';
   import ExtraLoads from './lib/components/ExtraLoads.svelte';
@@ -15,6 +15,7 @@
   import ScenarioTable from './lib/components/ScenarioTable.svelte';
   import YearTable from './lib/components/YearTable.svelte';
   import MonthValueTable from './lib/components/MonthValueTable.svelte';
+  import SizeTable from './lib/components/SizeTable.svelte';
 
   const s = app.settings;
 
@@ -24,12 +25,14 @@
   let techRows = $state<Scenario[]>([]);
   let policyRows = $state<Scenario[]>([]);
   let yearRows = $state<{ year: number; label: string; rows: Scenario[] }[]>([]);
+  let sizeRows = $state<SizeRow[]>([]);
   const worker = new Worker(new URL('./lib/scenarioWorker.ts', import.meta.url), { type: 'module' });
   let requestId = 0;
   worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
     if (e.data.id !== requestId) return; // stale
     techRows = e.data.techRows;
     policyRows = e.data.policyRows;
+    if (e.data.sizeRows.length) sizeRows = e.data.sizeRows;
     if (e.data.yearRows.length || !yearsPending) yearRows = e.data.yearRows;
   };
   let yearsPending = false;
@@ -279,6 +282,18 @@
       <ScenarioTable rows={techRows} showDescription />
       <p class="note">Uses the sizes and prices above, switching each technology on or off. The battery only covers the house's own use; it never sells to the grid.</p>
     </div>
+
+    {#if sizeRows.length}
+      <div class="card">
+        <h2>Battery size</h2>
+        <SizeTable rows={sizeRows} pricePerKWh={s.investment.batteryCostPerKWh} />
+        <p class="note">
+          Capacity in kWh is how much the battery stores; power in kW is how fast it can charge or discharge. Power here is
+          at least {fmtNum(s.battery.powerKW)} kW or a third of the capacity. Battery price {fmtInt(s.investment.batteryCostPerKWh)} kr/kWh as set under
+          Investment, and the battery only covers your own use.
+        </p>
+      </div>
+    {/if}
 
     {#if techRows.length}
       <div class="card">

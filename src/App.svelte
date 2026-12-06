@@ -53,7 +53,10 @@
   /** PVGIS azimuth (0 = south, 90 = west) to a compass label */
   function facing(aspect: number): string {
     const names: Record<number, string> = { [-90]: 'East', [-45]: 'South-east', 0: 'South', 45: 'South-west', 90: 'West' };
-    return names[aspect] ?? `${aspect > 0 ? 'West' : 'East'}-ish (${(aspect + 180 + 360) % 360}° compass)`;
+    if (names[aspect]) return names[aspect];
+    const deg = (aspect + 180 + 360) % 360;
+    const points = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+    return `${points[Math.round(deg / 22.5) % 16]} (${deg}°)`;
   }
   let tilts = $derived([...new Set((app.manifest?.pv ?? []).map((e) => e.angle))].sort((a, b) => a - b));
   let aspects = $derived([...new Set((app.manifest?.pv ?? []).map((e) => e.aspect))].sort((a, b) => a - b));

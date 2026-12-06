@@ -17,11 +17,12 @@ Svelte 5 + TypeScript + Vite, deployed to GitHub Pages.
 
 | Input | Default | Override |
 |---|---|---|
-| Consumption | Synthetic Danish household profile, scaled to kWh/yr | Upload Eloverblik CSV (hourly or 15-min, `;` and decimal comma supported) |
-| Electric car | 15,000 km/yr, smart charging 17–07, limited by charger and grid connection | Edit in the app |
-| Solar | PVGIS hourly data for Odder (tilt 15/30/45°, E–W orientations), fetched at build time | Upload CSV of kWh per kWp |
+| Consumption | Month × hour profile measured in a Danish house (car charging removed), scaled to 4,200 kWh/yr | Upload Eloverblik CSV (multi-year, hourly or 15-min); car charging in the data can be taken out and remodelled |
+| Electric cars | 2 cars, 40,150 km/yr total at 16.8 kWh/100 km, 11 kW charger, home 16–07 and weekends, solar-optimised smart charging, limited by the 3×25 A grid connection | Edit in the app |
+| Solar | 13.5 kWp on a 12° roof facing 256° (WSW); PVGIS hourly data for Odder for that roof plus a grid of tilts/orientations, fetched at build time | Upload CSV of kWh per kWp |
 | Spot prices | DK1/DK2 last full year from Energi Data Service, fetched at build time | Fetch any year live in the app, or upload CSV |
-| Tariffs | Dinel 2026 (grid area 233), Energinet 2026, elafgift 0.8 øre 2026–27 then 72.7 øre | Edit in the app |
+| Battery | 9.2 kWh usable LFP, 10 kW | Edit in the app |
+| Tariffs | Dinel 2026 (grid area 233), Energinet 2026, OK El Højt Forbrug (0 øre markup), elafgift 0.8 øre 2026–27 then 72.7 øre | Edit in the app |
 
 If the build-time download fails, the app falls back to synthetic profiles.
 

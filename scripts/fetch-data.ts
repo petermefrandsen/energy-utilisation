@@ -7,7 +7,7 @@
  * Usage: node scripts/fetch-data.ts
  */
 import { mkdir, writeFile } from 'node:fs/promises';
-import { fetchSpotYears, type PriceArea } from '../src/lib/data/energidataservice.ts';
+import { fetchSpotLast12Months, fetchSpotYears, type PriceArea } from '../src/lib/data/energidataservice.ts';
 import { fetchPvgisYear } from '../src/lib/data/pvgis.ts';
 
 const OUT = new URL('../public/data/', import.meta.url);
@@ -34,7 +34,7 @@ const round = (v: number[], d: number) => v.map((x) => Math.round(x * 10 ** d) /
 
 interface Manifest {
   generated: string;
-  spot: { area: PriceArea; year: number; file: string; mean: number }[];
+  spot: { area: PriceArea; year: number; file: string; mean: number; label?: string; period?: string }[];
   pv: { site: string; lat: number; lon: number; year: number; angle: number; aspect: number; file: string; annual: number }[];
 }
 
@@ -56,6 +56,23 @@ async function main() {
     }
   } catch (e) {
     console.warn(`spot prices failed: ${(e as Error).message}`);
+  }
+
+  // The latest 12 months (this winter's price spikes included), stored as year = current year
+  await new Promise((r) => setTimeout(r, 5000));
+  try {
+    const recent = await retry(() => fetchSpotLast12Months(['DK1', 'DK2']), 5);
+    for (const [area, r] of recent) {
+      const values = round(r.values, 4);
+      const year = lastYear + 1;
+      const file = `spot-${area}-last12.json`;
+      await writeFile(new URL(file, OUT), JSON.stringify(values));
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      manifest.spot.push({ area, year, file, mean, label: 'Last 12 months', period: `${r.from} to ${r.to}` });
+      console.log(`spot ${area} last 12 months ${r.from}..${r.to}: mean ${mean.toFixed(3)}, max ${Math.max(...values).toFixed(2)} DKK/kWh`);
+    }
+  } catch (e) {
+    console.warn(`spot last 12 months failed: ${(e as Error).message}`);
   }
 
   for (const angle of ANGLES) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { analyse, MONTH_LABELS, policyScenarios, techScenarios, type Scenario } from './lib/engine';
+  import { analyse, MONTH_LABELS, type Scenario } from './lib/engine';
+  import type { WorkerRequest, WorkerResponse } from './lib/scenarioWorker';
   import { fetchSpotYear } from './lib/data/energidataservice';
   import { app } from './lib/state.svelte';
   import { fmtDkk, fmtKWh, fmtNum } from './lib/format';
@@ -13,6 +14,7 @@
   import EvCard from './lib/components/EvCard.svelte';
   import ScenarioTable from './lib/components/ScenarioTable.svelte';
   import YearTable from './lib/components/YearTable.svelte';
+  import MonthValueTable from './lib/components/MonthValueTable.svelte';
 
   const s = app.settings;
 
@@ -21,14 +23,24 @@
   // Scenario tables run many simulations, so recompute them shortly after inputs settle
   let techRows = $state<Scenario[]>([]);
   let policyRows = $state<Scenario[]>([]);
-  let yearRows = $state<{ year: number; rows: Scenario[] }[]>([]);
+  let yearRows = $state<{ year: number; label: string; rows: Scenario[] }[]>([]);
+  const worker = new Worker(new URL('./lib/scenarioWorker.ts', import.meta.url), { type: 'module' });
+  let requestId = 0;
+  worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
+    if (e.data.id !== requestId) return; // stale
+    techRows = e.data.techRows;
+    policyRows = e.data.policyRows;
+    if (e.data.yearRows.length || !yearsPending) yearRows = e.data.yearRows;
+  };
+  let yearsPending = false;
   $effect(() => {
     const inputs = app.inputs;
-    const years = app.uploads.spot ? [] : app.spotEntries.filter((e) => app.files[e.file]).map((e) => ({ year: e.year, spot: app.files[e.file] }));
+    const years = app.uploads.spot
+      ? []
+      : app.spotEntries.filter((e) => app.files[e.file]).map((e) => ({ year: e.year, label: e.label ?? String(e.year), spot: app.files[e.file] }));
     const t = setTimeout(() => {
-      techRows = techScenarios(inputs);
-      policyRows = policyScenarios(inputs);
-      yearRows = years.map((y) => ({ year: y.year, rows: techScenarios({ ...inputs, spot: y.spot }) }));
+      yearsPending = years.length > 0;
+      worker.postMessage({ id: ++requestId, inputs, years } satisfies WorkerRequest);
     }, 250);
     return () => clearTimeout(t);
   });
@@ -156,8 +168,8 @@
             <label class="select">
               <span>Price year</span>
               <select bind:value={s.spotYear}>
-                <option value={0}>Latest ({app.spotEntries[0].year})</option>
-                {#each app.spotEntries as e (e.file)}<option value={e.year}>{e.year} (avg {e.mean.toFixed(2)} kr/kWh)</option>{/each}
+                <option value={0}>Latest ({app.spotEntries[0].label ?? app.spotEntries[0].year})</option>
+                {#each app.spotEntries as e (e.file)}<option value={e.year}>{e.label ?? e.year} (avg {e.mean.toFixed(2)} kr/kWh)</option>{/each}
               </select>
             </label>
           {/if}
@@ -192,6 +204,7 @@
           <NumberField label="Round-trip efficiency" bind:value={s.battery.roundTripEfficiency} unit="%" step={1} factor={100} />
         </div>
         <label class="check"><input type="checkbox" bind:checked={s.battery.gridArbitrage} /> Also charge from grid in cheap hours (simple price arbitrage)</label>
+        <label class="check"><input type="checkbox" bind:checked={s.battery.gridExport} /> Sell stored power to the grid at the day's price peaks</label>
       {/if}
     </div>
 
@@ -264,16 +277,27 @@
 
     <div class="card">
       <h2>Compare technologies</h2>
-      <ScenarioTable rows={techRows} />
-      <p class="note">Uses the sizes and prices above, switching each technology on or off.</p>
+      <ScenarioTable rows={techRows} showDescription />
+      <p class="note">Uses the sizes and prices above, switching each technology and battery strategy on or off.</p>
     </div>
+
+    {#if techRows.length}
+      <div class="card">
+        <h2>Where the savings come from, month by month</h2>
+        <MonthValueTable rows={techRows} />
+        <p class="note">
+          Savings in year 1 compared with buying everything from the grid. "Battery on top of solar" is what the battery adds
+          when you already have solar panels.
+        </p>
+      </div>
+    {/if}
 
     {#if yearRows.length > 1}
       <div class="card">
         <h2>Same setup, actual prices from each year</h2>
         <YearTable rows={yearRows} />
         <p class="note">
-          Actual hourly {s.spotArea} spot prices from Energi Data Service, with today's tariffs and taxes. Each year's prices are
+          Actual hourly {s.spotArea} spot prices from Energi Data Service, with today's tariffs and taxes. Each period's prices are
           repeated over the whole lifetime, so this shows how much the answer depends on the price level and volatility.
         </p>
       </div>

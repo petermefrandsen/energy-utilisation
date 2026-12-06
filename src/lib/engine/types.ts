@@ -61,6 +61,8 @@ export interface BatteryConfig {
   roundTripEfficiency: number;
   /** Also charge from grid in cheap hours to discharge in expensive hours */
   gridArbitrage: boolean;
+  /** Sell stored energy to the grid in the day's highest-priced hours (price spikes) */
+  gridExport?: boolean;
 }
 
 export interface Investment {

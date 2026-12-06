@@ -49,10 +49,23 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
   // Per-day thresholds for arbitrage
   const cheapThreshold = new Float64Array(365);
   const dayMax = new Float64Array(365);
+  // Hours where selling stored energy beats what it cost to charge (the day's top export prices)
+  const sellHour = new Uint8Array(n);
+  const sellSlots = pmax > 0 ? Math.ceil(cap / pmax) + 1 : 0;
   for (let d = 0; d < 365; d++) {
     const day = Array.from(importPrices.subarray(d * 24, d * 24 + 24)).sort((a, b) => a - b);
     cheapThreshold[d] = day[5]; // 6 cheapest hours
-    dayMax[d] = day[23];
+    if (hasBattery && battery.gridExport) {
+      const hours = Array.from({ length: 24 }, (_, k) => d * 24 + k).sort((a, b) => exportPrices[b] - exportPrices[a]);
+      const chargeCost = battery.gridArbitrage ? cheapThreshold[d] : 0;
+      for (const h of hours.slice(0, sellSlots)) {
+        if (exportPrices[h] * battery.roundTripEfficiency > chargeCost) sellHour[h] = 1;
+      }
+    }
+    // The best price a stored kWh can fetch today: avoided import or (if allowed) a sale
+    let best = day[23];
+    if (battery.gridExport) for (let k = 0; k < 24; k++) best = Math.max(best, exportPrices[d * 24 + k]);
+    dayMax[d] = best;
   }
 
   let soc = cap * 0.5;
@@ -97,8 +110,18 @@ export function simulateYear(inputs: Inputs, year = 1): YearSimulation {
       }
     }
 
+    // Sell stored energy at the day's price peaks
+    let batteryExport = 0;
+    if (hasBattery && sellHour[i] && surplus <= 0) {
+      batteryExport = Math.min(pmax - discharge, soc * etaOneWay, tariffs.gridConnectionKW);
+      if (batteryExport > 0) {
+        soc -= batteryExport / etaOneWay;
+        discharge += batteryExport;
+      } else batteryExport = 0;
+    }
+
     // Curtail export when it would cost money (negative prices) or exceeds the grid connection
-    const exported = exportPrices[i] > 0 ? Math.min(surplus, tariffs.gridConnectionKW) : 0;
+    const exported = (exportPrices[i] > 0 ? Math.min(surplus, tariffs.gridConnectionKW) : 0) + batteryExport;
     const imported = deficit + gridCharge;
     if (imported > tariffs.gridConnectionKW + 1e-9) hoursAtGridLimit++;
     if (imported > peakImportKW) peakImportKW = imported;

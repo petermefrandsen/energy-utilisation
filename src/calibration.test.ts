@@ -60,7 +60,24 @@ describe.skipIf(!hasData)('calibration on bundled data', () => {
     for (const entry of manifest.spot.filter((x: { area: string }) => x.area === s.spotArea)) {
       const spot = load(entry.file);
       const base = { consumption: sampleConsumption(s.consumptionAnnualKWh), ev: s.ev, pvPerKWp: pvEntry ? load(pvEntry.file) : samplePvPerKWp(s.pvAnnualYield), spot, tariffs: s.tariffs, pv: s.pv, battery: s.battery, investment: s.investment };
-      for (const sc of techScenarios(base)) {
+      const scs = techScenarios(base);
+      const mx = spot.reduce((a, b) => Math.max(a, b), -Infinity);
+      lines.push(`--- ${entry.label ?? entry.year} ${entry.period ?? ''} max spot ${mx.toFixed(2)} DKK/kWh`);
+      const sav = (label: string, m: number) => {
+        const r = scs.find((x) => x.label === label)!.r.monthly[m];
+        return r.baselineCost - r.scenarioCost;
+      };
+      lines.push(
+        'monthly savings solar | battery only | battery trading | battery on top of solar | trading battery on top: ' +
+          Array.from({ length: 12 }, (_, m) =>
+            [sav('Solar only', m), sav('Battery only', m), sav('Battery trading', m), sav('Solar + battery', m) - sav('Solar only', m), sav('Solar + battery trading', m) - sav('Solar only', m)]
+              .map((v) => Math.round(v))
+              .join('/'),
+          ).join('  '),
+      );
+      const s1 = scs.find((x) => x.label === 'Solar only')!.r;
+      lines.push(`solar only savings by year: y1 ${Math.round(s1.cashflows[1].savings)}, y2 ${Math.round(s1.cashflows[2].savings)}, y3 ${Math.round(s1.cashflows[3].savings)}`);
+      for (const sc of scs) {
         lines.push(
           [entry.year, sc.label, (entry.mean as number).toFixed(3), Math.round(sc.r.yearOneSavings), Math.round(sc.r.npv), sc.r.simplePaybackYears?.toFixed(1) ?? '-', sc.r.irr === null ? '-' : (sc.r.irr * 100).toFixed(1) + '%'].join(' | '),
         );
